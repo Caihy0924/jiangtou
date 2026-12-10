@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>讲透 · Windows XP 2026 Edition</title>
+<link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3' y='3' width='26' height='26' rx='5' fill='%23d97757'/><text x='16' y='23' font-family='Georgia,serif' font-size='17' text-anchor='middle' fill='%23faf9f5'>讲</text></svg>">
+<style>
+  :root{
+    --ui: Tahoma, "Segoe UI", "SimSun", "宋体", sans-serif;
+    --serif: Georgia, "Times New Roman", "Songti SC", "SimSun", "宋体", serif;
+    --xp-face: #ece9d8;
+    --paper: #faf9f5;
+    --ink: #141413;
+    --muted: #6f6d64;
+    --line: #e6e1d5;
+    --terra: #d97757;
+    --terra-deep: #b85c3e;
+    --luna: linear-gradient(180deg, #0058e6 0%, #3d95ff 9%, #1a76ef 46%, #0d68e4 88%, #0a54c2 100%);
+    --luna-off: linear-gradient(180deg, #9fb6e4 0%, #8aa8dd 52%, #7b9bd6 100%);
+    --btn-blue: linear-gradient(180deg, #4b9cff 0%, #2b7bf0 45%, #0f61e0 100%);
+    --btn-red: linear-gradient(180deg, #f0837a 0%, #d94b3f 45%, #b8332a 100%);
+  }
+  *, *::before, *::after{ box-sizing: border-box; }
+  html, body{ height: 100%; }
+  body{
+    margin: 0; overflow: hidden; background: #000;
+    font-family: var(--ui); font-size: 12px; color: #000;
+    user-select: none; -webkit-font-smoothing: antialiased;
+  }
+  input, textarea, select{ user-select: text; }
+  button{ font-family: inherit; }
+  a{ color: var(--terra-deep); }
+
+  /* ============ 桌面与壁纸 ============ */
+  #desktop{ position: fixed; inset: 0; overflow: hidden; }
+  #wallpaper{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .grain{
+    position: absolute; inset: 0; pointer-events: none; opacity: .045; mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix type='saturate' values='0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='.55'/></svg>");
+  }
+  #build-mark{
+    position: absolute; right: 22px; bottom: 44px; pointer-events: none;
+    font-family: "Cascadia Mono", Consolas, monospace; font-size: 10px; letter-spacing: .09em;
+    color: rgba(250, 249, 245, .4); text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+  }
+  #desk-mark{
+    position: absolute; right: 22px; bottom: 62px; pointer-events: none;
+    font-family: var(--serif); font-size: 13px; letter-spacing: .22em;
+    color: rgba(250, 249, 245, .72); text-shadow: 0 1px 3px rgba(0, 0, 0, .45);
+  }
+
+  /* ============ 桌面图标 ============ */
+  #icons{ position: absolute; left: 14px; top: 14px; display: flex; flex-direction: column; gap: 8px; z-index: 2; }
+  .icon{
+    width: 96px; display: flex; flex-direction: column; align-items: center; gap: 5px;
+    padding: 6px 4px 5px; border: 1px solid transparent; border-radius: 3px; cursor: default;
+    outline: none;
+  }
+  .icon .ico{ display: block; width: 40px; height: 40px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35)); }
+  .icon .ico svg{ width: 100%; height: 100%; display: block; }
+  .icon span{
+    max-width: 92px; text-align: center; line-height: 1.3; font-size: 12px; color: #fff;
+    text-shadow: 1px 1px 1px rgba(0, 0, 0, .75), 0 0 6px rgba(0, 0, 0, .35);
+    padding: 1px 4px; border: 1px dotted transparent; border-radius: 2px;
+  }
+  .icon.sel span{ background: #316ac5; border-color: rgba(255, 255, 255, .55); text-shadow: none; }
+  .icon:focus-visible span{ border-color: rgba(255, 255, 255, .7); }
+  .icon.sel .ico{ filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35)) saturate(1.15) brightness(.92); }
+
+  /* ============ 窗口 ============ */
+  #win-layer{ position: absolute; left: 0; top: 0; right: 0; bottom: 30px; overflow: hidden; z-index: 3; pointer-events: none; }
+  .win{ pointer-events: auto; }
+  .win{
+    position: absolute; display: none; flex-direction: column; min-width: 320px; min-height: 180px;
+    background: var(--xp-face);
+    border: 1px solid #0831d9; border-radius: 8px 8px 0 0;
+    box-shadow: 2px 3px 16px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .28);
+    overflow: hidden;
+  }
+  .win.open{ display: flex; animation: winIn .13s ease-out; }
+  .win.min{ display: none; }
+  @keyframes winIn{ from{ opacity: .55; transform: scale(.988); } to{ opacity: 1; transform: none; } }
+  .win.max{ left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; min-width: 0 !important; min-height: 0 !important; border-radius: 0; }
+
+  .win-title{
+    height: 28px; flex: none; display: flex; align-items: center; gap: 6px;
+    padding: 0 3px 0 7px; color: #fff; font-weight: bold; font-size: 12px;
+    background: var(--luna); text-shadow: 1px 1px 1px rgba(0, 0, 0, .45);
+    border-bottom: 1px solid #0a3fa8; cursor: default;
+  }
+  .win.inactive .win-title{ background: var(--luna-off); border-bottom-color: #5d7fbe; }
+  .win-title .t-ico{ width: 16px; height: 16px; flex: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+  .win-title .t-ico svg{ width: 16px; height: 16px; display: block; }
+  .win-title .t-text{ flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .win-btns{ display: flex; gap: 2px; flex: none; padding-right: 1px; }
+  .wbtn{
+    width: 21px; height: 21px; border-radius: 3px; border: 1px solid #fff;
+    display: grid; place-items: center; cursor: pointer; padding: 0;
+    background: var(--btn-blue); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
+  }
+  .wbtn:hover{ filter: brightness(1.12); }
+  .wbtn:active{ filter: brightness(.92); }
+  .wbtn.close{ background: var(--btn-red); }
+  .wbtn svg{ width: 10px; height: 10px; display: block; }
+  .win.inactive .wbtn{ filter: saturate(.6) brightness(.96); }
+
+  .win-body{ flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--xp-face); overflow: hidden; }
+  .win-body.hbox{ flex-direction: row; }
+
+  /* XP 菜单栏 / 状态栏 */
+  .menubar{ display: flex; gap: 14px; padding: 3px 10px; background: var(--xp-face); border-bottom: 1px solid #d6d2c2; font-size: 12px; flex: none; }
+  .menubar span{ padding: 1px 4px; border-radius: 2px; cursor: default; }
+  .menubar span:hover{ background: #316ac5; color: #fff; }
+  .statusbar{ display: flex; gap: 2px; padding: 2px; background: var(--xp-face); border-top: 1px solid #fff; flex: none; }
+  .statusbar span{
+    flex: 1; padding: 2px 8px; font-size: 11px; color: #444;
+    border: 1px solid; border-color: #b6b2a3 #f7f5ec #f7f5ec #b6b2a3;
+    background: var(--xp-face);
+  }
+  .statusbar span:empty{ flex: 0 0 46px; }
+
+  /* XP 按钮 */
+  .btn{
+    min-width: 78px; height: 25px; padding: 0 14px; font-size: 12px; color: #000;
+    border: 1px solid #7d7a6d; border-radius: 3px; cursor: pointer;
+    background: linear-gradient(180deg, #fff 0%, #f3f1e6 45%, #e6e2d1 55%, #f2efe4 100%);
+    box-shadow: inset 0 0 0 1px #fff;
+  }
+  .btn:hover{ border-color: #3c7fb1; }
+  .btn:active{ background: linear-gradient(180deg, #e6e2d1, #f2efe4); box-shadow: inset 1px 1px 2px rgba(0, 0, 0, .18); }
+  .btn.primary{ outline: 1px solid #3c7fb1; outline-offset: -2px; font-weight: bold; }
+
+  /* ============ Anthropic 内容层：窗口里的纸 ============ */
+  .paper{
+    background: var(--paper); color: var(--ink);
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 13px;
+  }
+  .kicker{
+    margin: 0 0 10px; font-size: 10.5px; font-weight: 600; letter-spacing: .22em;
+    color: var(--terra);
+  }
+
+  /* —— 讲透 · 开始 —— */
+  .app-home{ height: 100%; overflow: auto; padding: 30px 40px 24px; }
+  .home-title{
+    margin: 0 0 10px; font-family: var(--serif); font-weight: 500;
+    font-size: 42px; line-height: 1.14; letter-spacing: .01em;
+  }
+  .home-sub{ margin: 0 0 20px; max-width: 58ch; font-size: 14px; line-height: 1.85; color: #4f4d46; }
+  .ask{
+    background: #fffdf6; border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 16px 12px; box-shadow: 0 10px 26px -20px rgba(20, 20, 19, .45);
+  }
+  .ask textarea{
+    width: 100%; min-height: 64px; border: 0; outline: 0; resize: none; background: transparent;
+    font: 13.5px/1.75 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink);
+  }
+  .ask textarea::placeholder{ color: #9a978c; }
+  .ask-row{ display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .chips{ display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip{
+    font: 11.5px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #4f4d46;
+    background: var(--paper); border: 1px solid var(--line); border-radius: 999px;
+    padding: 4px 11px; cursor: pointer;
+  }
+  .chip:hover{ border-color: #cbbfae; color: var(--ink); }
+  .pill{
+    font: 13px/1 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #fff;
+    background: var(--terra); border: 0; border-radius: 999px; padding: 10px 18px; cursor: pointer;
+    box-shadow: 0 8px 16px -10px rgba(217, 119, 87, .9);
+  }
+  .pill:hover{ background: var(--terra-deep); }
+  .steps{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .step .n{ font-family: var(--serif); font-size: 13px; letter-spacing: .1em; color: var(--terra); }
+  .step b{ display: block; margin: 2px 0 4px; font-size: 13.5px; }
+  .step p{ margin: 0; font-size: 12px; line-height: 1.7; color: var(--muted); }
+  .foot-note{ margin: 16px 0 0; font-size: 11px; letter-spacing: .02em; color: #8a877c; }
+  .door-hint{ margin: 10px 0 0; text-align: right; font-size: 11px; letter-spacing: .02em; color: #8a877c; }
+
+  /* —— 方法说明：记事本 —— */
+  .notepad{
+    flex: 1; overflow: auto; margin: 6px; padding: 20px 28px 26px;
+    background: #fdfcf7; border: 1px solid #b6b2a3;
+    border-right-color: #f7f5ec; border-bottom-color: #f7f5ec;
+  }
+  .notepad h2{ margin: 0 0 2px; font-family: var(--serif); font-weight: 600; font-size: 26px; color: var(--ink); }
+  .doc-meta{ margin: 0 0 16px; font-size: 11.5px; color: #8a877c; }
+  .notepad h3{ margin: 20px 0 6px; font-family: var(--serif); font-size: 16px; color: var(--ink); }
+  .notepad p{ margin: 0 0 8px; font-family: "SimSun", "宋体", serif; font-size: 13px; line-height: 1.95; color: #2c2b27; }
+  .notepad b{ color: var(--ink); }
+
+  /* —— 知识档案：资源管理器 —— */
+  .toolbar{ display: flex; align-items: center; gap: 6px; padding: 3px 8px; background: var(--xp-face); border-bottom: 1px solid #d6d2c2; flex: none; }
+  .tb-btn{
+    width: 24px; height: 22px; display: grid; place-items: center; font-size: 10px; color: #222;
+    border: 1px solid #a6a293; border-radius: 3px; cursor: default;
+    background: linear-gradient(180deg, #fff, #ece9d8 60%, #dedac9);
+  }
+  .addr{ flex: 1; display: flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: 12px; background: #fff; border: 1px solid #7f9db9; border-radius: 2px; }
+  .addr .ico{ width: 16px; height: 16px; }
+  .addr .ico svg{ width: 16px; height: 16px; display: block; }
+  .taskpane{
+    width: 178px; flex: none; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px;
+    background: linear-gradient(180deg, #d8e6fb, #c7dbf6); border-right: 1px solid #a9c4e0;
+  }
+  .tp-card{ background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .tp-card h4{ margin: 0 0 6px; font-family: var(--serif); font-size: 13px; letter-spacing: .04em; color: var(--terra-deep); }
+  .tp-card p{ margin: 0; font-size: 11.5px; line-height: 1.75; color: #5b5951; }
+  .tlink{ color: var(--terra-deep); text-decoration: none; border-bottom: 1px solid rgba(217, 119, 87, .4); }
+  .listpane{ flex: 1; min-width: 0; overflow: auto; background: #fffdf6; }
+  .list-head{
+    position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 1fr 76px 116px; gap: 10px;
+    padding: 4px 12px; font-size: 11px; color: #5b5951; background: #f4f1e6; border-bottom: 1px solid #e2ddd0;
+  }
+  .rows{ padding: 4px 0; }
+  .frow{
+    display: grid; grid-template-columns: 1fr 76px 116px; gap: 10px; align-items: center;
+    padding: 7px 12px; font-size: 12.5px; color: #2c2b27; cursor: default;
+  }
+  .frow:hover{ background: #f7efe3; }
+  .frow.sel{ background: #f3e2d8; box-shadow: inset 2px 0 0 var(--terra); }
+  .frow .tag{
+    justify-self: start; padding: 1px 8px; font-size: 10.5px; color: var(--terra-deep);
+    background: #fbeee7; border: 1px solid #f0d4c6; border-radius: 999px;
+  }
+
+  /* —— 设定：选项卡 —— */
+  .tabs{ display: flex; gap: 2px; padding: 8px 10px 0; background: var(--xp-face); flex: none; }
+  .tab{
+    padding: 4px 14px; font-size: 12px; color: #333; cursor: pointer;
+    border: 1px solid #919b9c; border-bottom: 0; border-radius: 3px 3px 0 0; background: #f1efe2;
+  }
+  .tab.active{ position: relative; top: 1px; padding-bottom: 5px; font-weight: bold; background: var(--paper); }
+  .tabbody{
+    flex: 1; overflow: auto; margin: 0 10px; padding: 16px 18px;
+    background: var(--paper); border: 1px solid #919b9c;
+  }
+  .fld{ display: block; margin: 0 0 12px; }
+  .fld span{ display: block; margin-bottom: 4px; font-size: 11.5px; letter-spacing: .02em; color: #5b5951; }
+  .fld input, .fld select, .fld textarea{
+    width: 100%; padding: 5px 8px; font: 12.5px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--ink); background: #fff; border: 1px solid #7f9db9; border-radius: 2px;
+  }
+  .fld select{ height: 27px; }
+  .fld textarea{ resize: vertical; line-height: 1.7; }
+  .chk{ display: flex; align-items: center; gap: 6px; font-size: 12px; color: #4f4d46; }
+  .hint{ margin: 6px 0 0; font-size: 11px; color: #8a877c; }
+  .dlg-footer{
+    display: flex; justify-content: flex-end; gap: 8px; padding: 10px 12px; flex: none;
+    background: var(--xp-face); border-top: 1px solid #d6d2c2;
+  }
+
+  /* —— 我的电脑 / 回收站 —— */
+  .drives{ display: flex; flex-wrap: wrap; gap: 18px; padding: 24px; }
+  .drive{
+    width: 224px; display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+    background: #fffdf6; border: 1px solid transparent; border-radius: 8px;
+  }
+  .drive:hover{ border-color: var(--line); background: #fdfbf3; }
+  .drive .ico{ width: 32px; height: 32px; flex: none; }
+  .drive .ico svg{ width: 32px; height: 32px; display: block; }
+  .drive b{ display: block; font-size: 12.5px; color: var(--ink); }
+  .drive span{ font-size: 11px; color: var(--muted); }
+  .empty{ align-items: center; justify-content: center; gap: 4px; text-align: center; }
+  .empty .big-ico{ width: 56px; height: 56px; opacity: .85; }
+  .empty p{ margin: 6px 0 0; font-size: 13px; color: var(--ink); }
+  .empty p.muted{ margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+
+  /* ============ 任务栏 ============ */
+  #taskbar{
+    position: absolute; left: 0; right: 0; bottom: 0; height: 30px; z-index: 9000;
+    display: flex; align-items: stretch; color: #fff; font-size: 11px;
+    background: linear-gradient(180deg, #3f8cf3 0%, #2f7ae8 6%, #1f66dc 45%, #1c5ed3 55%, #2b74e4 100%);
+    border-top: 1px solid #1048b8; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45);
+  }
+  #start-btn{
+    display: flex; align-items: center; gap: 7px; margin-right: 8px; padding: 0 24px 0 10px;
+    border: 0; cursor: pointer; color: #fff; font-weight: bold; font-size: 14px; font-style: italic;
+    text-shadow: 1px 1px 1px rgba(0, 0, 0, .45);
+    background: linear-gradient(180deg, #8fd45a 0%, #63b93a 12%, #3f9e2c 45%, #318c22 55%, #53a83a 88%, #7cc255 100%);
+    border-radius: 0 11px 11px 0;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 0 0 1px rgba(0, 0, 0, .12);
+  }
+  #start-btn:hover{ filter: brightness(1.06); }
+  #start-btn.open{ filter: brightness(.9); }
+  #start-btn .flag{ width: 21px; height: 21px; display: block; }
+  #tasks{ flex: 1; min-width: 0; display: flex; gap: 3px; padding: 3px 6px; }
+  .task{
+    display: flex; align-items: center; gap: 6px; min-width: 120px; max-width: 184px;
+    padding: 0 9px; color: #fff; font-size: 11px; cursor: pointer; white-space: nowrap;
+    background: linear-gradient(180deg, #3f89ee, #2a70dd 50%, #2468d6);
+    border: 1px solid #1446a0; border-radius: 3px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
+  }
+  .task .task-ico{ width: 16px; height: 16px; flex: none; }
+  .task .task-ico svg{ width: 16px; height: 16px; display: block; }
+  .task span{ overflow: hidden; text-overflow: ellipsis; }
+  .task.active{ background: linear-gradient(180deg, #4f97f7, #2f79e6 55%, #2468d6); }
+  .task.pressed{ background: linear-gradient(180deg, #1b56b8, #2a6cd4); box-shadow: inset 1px 1px 2px rgba(0, 0, 0, .35); }
+  #tray{
+    display: flex; align-items: center; gap: 9px; padding: 0 10px 0 12px; flex: none;
+    background: linear-gradient(180deg, #18a7e0 0%, #1180cc 8%, #0f78c0 45%, #0d6fb4 55%, #1384cf 100%);
+    border-left: 1px solid #1048b8; box-shadow: inset 1px 0 0 rgba(255, 255, 255, .3);
+  }
+  #tray .t-ico{ width: 15px; height: 15px; opacity: .95; }
+  #tray .t-ico svg{ width: 15px; height: 15px; display: block; }
+  #clock{ color: #fff; font-size: 11px; text-shadow: 0 1px 1px rgba(0, 0, 0, .35); white-space: nowrap; }
+
+  /* ============ 开始菜单 ============ */
+  #start-menu{
+    position: absolute; left: 2px; bottom: 30px; width: min(392px, calc(100vw - 6px)); z-index: 9500; display: none;
+    overflow: hidden; border: 1px solid #0831d9; border-radius: 8px 8px 0 0;
+    box-shadow: 4px 5px 20px rgba(0, 0, 0, .45);
+  }
+  #start-menu.open{ display: block; animation: menuIn .12s ease-out; }
+  @keyframes menuIn{ from{ opacity: 0; transform: translateY(6px); } to{ opacity: 1; transform: none; } }
+  .sm-header{
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px; color: #fff;
+    background: linear-gradient(180deg, #1a5ece 0%, #2d7ce8 42%, #1b63d8 100%);
+    border-bottom: 2px solid #e8952f;
+  }
+  .sm-avatar{
+    width: 44px; height: 44px; flex: none; display: grid; place-items: center;
+    font-family: var(--serif); font-size: 24px; color: var(--terra-deep);
+    background: var(--paper); border: 2px solid #f0a53f; border-radius: 6px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6);
+  }
+  .sm-user b{ display: block; font-size: 14px; text-shadow: 1px 1px 1px rgba(0, 0, 0, .35); }
+  .sm-user span{ font-size: 10.5px; color: #cfe0fb; }
+  .sm-cols{ display: flex; }
+  .sm-left{ flex: 1.15; background: #fff; padding: 6px; }
+  .sm-right{ flex: 1; background: #d3e5fa; border-left: 1px solid #95bbe3; padding: 6px; }
+  .sm-sec{ padding: 5px 8px 3px; font-size: 10.5px; font-weight: bold; color: #8a877c; }
+  .sm-item{
+    width: 100%; display: flex; align-items: center; gap: 9px; padding: 4px 8px;
+    border: 0; border-radius: 3px; background: transparent; color: #1c1b18;
+    font-size: 12px; text-align: left; cursor: pointer;
+  }
+  .sm-item .ico{ width: 24px; height: 24px; flex: none; }
+  .sm-item .ico svg{ width: 24px; height: 24px; display: block; }
+  .sm-item:hover, .sm-item:focus-visible{ background: #316ac5; color: #fff; outline: none; }
+  .sm-sep{ height: 1px; margin: 5px 8px; background: #d9d5c6; }
+  .sm-all{ display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-top: 2px; font-size: 12px; font-weight: bold; border-top: 1px solid #d9d5c6; }
+  .sm-all .tri{
+    width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent;
+    border-left: 7px solid #3f9e2c;
+  }
+  .sm-r{ border-radius: 4px; }
+  .sm-footer{
+    height: 32px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 8px; color: #fff;
+    background: linear-gradient(180deg, #2d7ce8, #1a5ece);
+  }
+  .sm-foot-btn{
+    display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 0; border-radius: 3px;
+    background: transparent; color: #fff; font-size: 11.5px; cursor: pointer;
+  }
+  .sm-foot-btn:hover{ background: rgba(255, 255, 255, .16); }
+  .sm-foot-btn svg{ width: 15px; height: 15px; }
+
+  /* ============ 消息框 ============ */
+  .msgbox{
+    position: absolute; z-index: 9600; width: 384px; overflow: hidden;
+    background: var(--xp-face); border: 1px solid #0831d9; border-radius: 8px 8px 0 0;
+    box-shadow: 4px 6px 26px rgba(0, 0, 0, .45); animation: winIn .12s ease-out;
+  }
+  .mb-title{
+    height: 26px; display: flex; align-items: center; padding: 0 4px 0 8px;
+    color: #fff; font-weight: bold; font-size: 12px; background: var(--luna);
+    text-shadow: 1px 1px 1px rgba(0, 0, 0, .4);
+  }
+  .mb-title span{ flex: 1; }
+  .mb-body{ display: flex; gap: 14px; padding: 18px 18px 8px; }
+  .mb-ico{
+    width: 32px; height: 32px; flex: none; display: grid; place-items: center;
+    font-family: Georgia, serif; font-size: 20px; font-weight: bold; color: #fff;
+    background: radial-gradient(circle at 35% 30%, #7db8f2, #2f6fd0 72%);
+    border-radius: 50%; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6);
+  }
+  .mb-text{ font-size: 12.5px; line-height: 1.8; color: #1c1b18; white-space: pre-line; }
+  .mb-foot{ display: flex; justify-content: flex-end; padding: 8px 14px 14px; }
+
+  /* ============ 关机 ============ */
+  #shutdown{ position: fixed; inset: 0; z-index: 9999; display: none; }
+  #shutdown.show{ display: block; }
+  .sd-progress{
+    position: absolute; inset: 0; display: grid; place-items: center;
+    background: linear-gradient(180deg, #4a6fc9, #33549f);
+  }
+  .sd-progress .txt{ color: #fff; font-size: 14px; letter-spacing: .12em; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+  .sd-progress .bar{
+    position: absolute; left: 50%; bottom: 26vh; transform: translateX(-50%);
+    width: 220px; height: 8px; border-radius: 5px; background: rgba(255, 255, 255, .14); overflow: hidden;
+  }
+  .sd-progress .bar i{
+    display: block; height: 100%; width: 40%; border-radius: 5px;
+    background: linear-gradient(90deg, transparent, #cfe3ff, transparent);
+    animation: sweep 1.1s ease-in-out infinite;
+  }
+  @keyframes sweep{ from{ transform: translateX(-120%); } to{ transform: translateX(340%); } }
+  .sd-final{
+    position: absolute; inset: 0; display: none; place-items: center; text-align: center;
+    background: var(--paper); color: var(--ink);
+  }
+  #shutdown.final .sd-progress{ display: none; }
+  #shutdown.final .sd-final{ display: grid; }
+  .sd-final .kicker{ margin-bottom: 14px; }
+  .sd-final h1{ margin: 0 0 10px; font-family: var(--serif); font-weight: 500; font-size: 46px; letter-spacing: .02em; }
+  .sd-final p{ margin: 0 0 26px; font-size: 13.5px; color: var(--muted); }
+  .sd-final .pill{ padding: 11px 22px; }
+
+  /* XP 滚动条 */
+  ::-webkit-scrollbar{ width: 16px; height: 16px; }
+  ::-webkit-scrollbar-track{ background: #f1efe2; border-left: 1px solid #d4d0c1; }
+  ::-webkit-scrollbar-thumb{
+    background: linear-gradient(90deg, #dfe7f5, #c2d1ea 45%, #9fb6dd);
+    border: 1px solid #7f9ac4; border-radius: 2px;
+  }
+
+  @media (max-width: 720px){
+    #icons .icon{ width: 78px; }
+    #icons .icon .ico{ width: 34px; height: 34px; }
+    .task{ min-width: 0; flex: 1; }
+    .app-home{ padding: 22px 20px 18px; }
+    .home-title{ font-size: 30px; }
+    .home-sub{ font-size: 13px; }
+    .steps{ grid-template-columns: 1fr; gap: 12px; }
+    .taskpane{ width: 132px; }
+    .list-head, .frow{ grid-template-columns: 1fr 58px 84px; }
+    .sm-left{ flex: 1; }
+    .sm-right{ flex: .92; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .win.open, #start-menu.open, .msgbox{ animation: none; }
+    .sd-progress .bar i{ animation-duration: 3s; }
+  }
+</style>
+</head>
+<body>
+<div id="desktop">
+  <svg id="wallpaper" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2f6ac6"/>
+        <stop offset=".45" stop-color="#629ad9"/>
+        <stop offset=".70" stop-color="#aecbea"/>
+        <stop offset=".82" stop-color="#e7f0f8"/>
+      </linearGradient>
+      <radialGradient id="warm-sun" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#f6c99f" stop-opacity=".8"/>
+        <stop offset="1" stop-color="#f6c99f" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#c2dfa0"/>
+        <stop offset="1" stop-color="#98bd6d"/>
+      </linearGradient>
+      <linearGradient id="hillMid" x1="0" y1="0" x2=".15" y2="1">
+        <stop offset="0" stop-color="#a6d96c"/>
+        <stop offset=".45" stop-color="#77b348"/>
+        <stop offset="1" stop-color="#477c2a"/>
+      </linearGradient>
+      <linearGradient id="hillNear" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#5e9737"/>
+        <stop offset="1" stop-color="#2f5c17"/>
+      </linearGradient>
+      <linearGradient id="hillShade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#1e3a0c" stop-opacity="0"/>
+        <stop offset="1" stop-color="#1e3a0c" stop-opacity=".2"/>
+      </linearGradient>
+      <radialGradient id="cloud">
+        <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/>
+        <stop offset=".55" stop-color="#ffffff" stop-opacity=".6"/>
+        <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="softLight">
+        <stop offset="0" stop-color="#eef8d6" stop-opacity=".55"/>
+        <stop offset="1" stop-color="#eef8d6" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="softDark">
+        <stop offset="0" stop-color="#1f3f0e" stop-opacity=".38"/>
+        <stop offset="1" stop-color="#1f3f0e" stop-opacity="0"/>
+      </radialGradient>
+      <clipPath id="hillClip">
+        <path d="M-60,660 C110,586 300,516 520,498 C700,484 860,528 1020,540 C1200,553 1360,512 1480,500 C1550,493 1620,498 1660,504 L1660,960 L-60,960 Z"/>
+      </clipPath>
+      <linearGradient id="g-book" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#e58d6b"/><stop offset=".55" stop-color="#d97757"/><stop offset="1" stop-color="#b85c3e"/>
+      </linearGradient>
+      <linearGradient id="g-page" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#efe9d8"/>
+      </linearGradient>
+      <linearGradient id="g-folder-back" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f3c14e"/><stop offset="1" stop-color="#d99b26"/>
+      </linearGradient>
+      <linearGradient id="g-folder-front" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffd977"/><stop offset="1" stop-color="#eeb53c"/>
+      </linearGradient>
+      <linearGradient id="g-screen" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2f6fd0"/><stop offset=".5" stop-color="#6aa6ea"/><stop offset="1" stop-color="#a8cbef"/>
+      </linearGradient>
+      <linearGradient id="g-metal" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#e9e7dd"/><stop offset=".5" stop-color="#c9c5b6"/><stop offset="1" stop-color="#a8a496"/>
+      </linearGradient>
+      <linearGradient id="g-gear" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#dcd9cd"/><stop offset="1" stop-color="#b3ae9d"/>
+      </linearGradient>
+    </defs>
+
+    <rect width="1600" height="900" fill="url(#sky)"/>
+    <ellipse cx="1120" cy="620" rx="520" ry="220" fill="url(#warm-sun)" opacity=".45"/>
+
+    <g>
+      <ellipse cx="352" cy="206" rx="120" ry="30" fill="url(#cloud)"/>
+      <ellipse cx="300" cy="202" rx="70" ry="24" fill="url(#cloud)"/>
+      <ellipse cx="418" cy="198" rx="58" ry="20" fill="url(#cloud)"/>
+      <ellipse cx="1062" cy="150" rx="132" ry="30" fill="url(#cloud)"/>
+      <ellipse cx="1000" cy="146" rx="66" ry="21" fill="url(#cloud)"/>
+      <ellipse cx="1122" cy="142" rx="62" ry="19" fill="url(#cloud)"/>
+      <ellipse cx="1246" cy="236" rx="84" ry="18" fill="url(#cloud)"/>
+    </g>
+
+    <path d="M880,600 C1020,532 1160,470 1310,478 C1430,484 1560,512 1660,534 L1660,900 L880,900 Z" fill="url(#hillFar)" opacity=".9"/>
+    <path d="M900,560 C1030,500 1160,466 1310,474 C1430,480 1550,508 1650,528" fill="none" stroke="#ffffff" stroke-opacity=".22" stroke-width="2.5"/>
+
+    <path d="M-60,660 C110,586 300,516 520,498 C700,484 860,528 1020,540 C1200,553 1360,512 1480,500 C1550,493 1620,498 1660,504 L1660,960 L-60,960 Z" fill="url(#hillMid)"/>
+
+    <g clip-path="url(#hillClip)">
+      <ellipse cx="560" cy="560" rx="520" ry="130" fill="url(#softLight)"/>
+      <ellipse cx="1180" cy="640" rx="380" ry="120" fill="url(#softLight)" opacity=".7"/>
+      <ellipse cx="900" cy="820" rx="460" ry="150" fill="url(#softDark)"/>
+      <ellipse cx="260" cy="900" rx="420" ry="140" fill="url(#softDark)" opacity=".8"/>
+    </g>
+
+    <path d="M-60,660 C110,586 300,516 520,498 C700,484 860,528 1020,540 C1200,553 1360,512 1480,500 C1550,493 1620,498 1660,504" fill="none" stroke="#e6f6c2" stroke-width="3" opacity=".5"/>
+
+    <path d="M-60,780 C120,742 300,724 470,744 C600,759 690,820 760,960 L-60,960 Z" fill="url(#hillNear)"/>
+    <path d="M-60,780 C120,742 300,724 470,744" fill="none" stroke="#79ab4c" stroke-opacity=".3" stroke-width="2.5"/>
+
+    <rect x="0" y="640" width="1600" height="260" fill="url(#hillShade)"/>
+  </svg>
+  <div class="grain"></div>
+
+  <div id="icons">
+    <div class="icon" data-app="home" tabindex="0">
+      <i class="ico" data-icon="app"></i><span>讲透</span>
+    </div>
+    <div class="icon" data-app="method" tabindex="0">
+      <i class="ico" data-icon="method"></i><span>方法说明</span>
+    </div>
+    <div class="icon" data-app="archive" tabindex="0">
+      <i class="ico" data-icon="archive"></i><span>知识档案</span>
+    </div>
+    <div class="icon" data-app="settings" tabindex="0">
+      <i class="ico" data-icon="settings"></i><span>设定</span>
+    </div>
+    <div class="icon" data-app="computer" tabindex="0">
+      <i class="ico" data-icon="computer"></i><span>我的电脑</span>
+    </div>
+    <div class="icon" data-app="recycle" tabindex="0">
+      <i class="ico" data-icon="recycle"></i><span>回收站</span>
+    </div>
+  </div>
+
+  <div id="desk-mark">讲透 · 把问题讲透为止</div>
+  <div id="build-mark">build 5.1.2600 · rev 2026.1</div>
+
+  <div id="win-layer">
+
+    <!-- 讲透 — 开始 -->
+    <section class="win" id="win-home" data-title="讲透 — 开始" data-win-icon="app">
+      <header class="win-title">
+        <i class="t-ico" data-icon="app"></i>
+        <span class="t-text">讲透 — 开始</span>
+        <div class="win-btns">
+          <button class="wbtn" data-act="min" aria-label="最小化"><svg viewBox="0 0 10 10"><rect x="2" y="6.6" width="6" height="1.5" fill="#fff"/></svg></button>
+          <button class="wbtn" data-act="max" aria-label="最大化"><svg viewBox="0 0 10 10"><path d="M2 3h6v5H2z" fill="none" stroke="#fff" stroke-width="1.1"/><path d="M2 3h6" stroke="#fff" stroke-width="1.8"/></svg></button>
+          <button class="wbtn close" data-act="close" aria-label="关闭"><svg viewBox="0 0 10 10"><path d="M2.2 2.2l5.6 5.6M7.8 2.2L2.2 7.8" stroke="#fff" stroke-width="1.6"/></svg></button>
+        </div>
+      </header>
+      <div class="win-body">
+        <div class="paper app-home">
+          <p class="kicker">FEYNMAN ENGINE · 2026 EDITION</p>
+          <h1 class="home-title">把一个问题，<br>讲透为止。</h1>
+          <p class="home-sub">它不急着给答案：先拆开问题，一块一块问你「这里真的懂吗」，直到你能自己讲一遍。</p>
+
+          <div class="ask">
+            <textarea id="ask-input" rows="3" placeholder="把一知半解的问题放进来。例如：二分查找为什么要求单调？"></textarea>
+            <div class="ask-row">
+              <div class="chips">
+                <button class="chip" data-fill="二分查找为什么要求序列单调？">二分为什么要求单调</button>
+                <button class="chip" data-fill="抽卡游戏里的保底机制，概率到底怎么算？">抽卡保底怎么算</button>
+                <button class="chip" data-fill="LIS 的贪心做法为什么是对的？">LIS 贪心的正确性</button>
+              </div>
+              <button class="pill" id="ask-go">开始拆解 →</button>
+            </div>
+            <p class="door-hint">会新开一页进入完整版讲透，问题一起带过去</p>
+          </div>
+
+          <div class="steps">
+            <div class="step"><span class="n">01</span><b>分析</b><p>先看问题的骨架，猜你会卡在哪。</p></div>
+            <div class="step"><span class="n">02</span><b>敲一敲</b><p>每块配一道「误解型」选择，再自由发言。</p></div>
+            <div class="step"><span class="n">03</span><b>讲回我听</b><p>费曼复述找缺口，收口小测归档。</p></div>
+          </div>
+
+          <p class="foot-note">外观是 XP，讲透本体在完整版 · 开讲和设定都会带你过去</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 方法说明 -->
+    <section class="win" id="win-method" data-title="方法说明.txt — 记事本" data-win-icon="method">
+      <header class="win-title">
+        <i class="t-ico" data-icon="method"></i>
+        <span class="t-text">方法说明.txt — 记事本</span>
+        <div class="win-btns">
+          <button class="wbtn" data-act="min" aria-label="最小化"><svg viewBox="0 0 10 10"><rect x="2" y="6.6" width="6" height="1.5" fill="#fff"/></svg></button>
+          <button class="wbtn" data-act="max" aria-label="最大化"><svg viewBox="0 0 10 10"><path d="M2 3h6v5H2z" fill="none" stroke="#fff" stroke-width="1.1"/><path d="M2 3h6" stroke="#fff" stroke-width="1.8"/></svg></button>
+          <button class="wbtn close" data-act="close" aria-label="关闭"><svg viewBox="0 0 10 10"><path d="M2.2 2.2l5.6 5.6M7.8 2.2L2.2 7.8" stroke="#fff" stroke-width="1.6"/></svg></button>
+        </div>
+      </header>
+      <div class="menubar"><span>文件(F)</span><span>编辑(E)</span><span>格式(O)</span><span>查看(V)</span><span>帮助(H)</span></div>
+      <div class="win-body">
+        <div class="notepad">
+          <h2>讲透 · 方法说明</h2>
+          <p class="doc-meta">README.txt — 更新于 2026-12-04</p>
+
+          <h3>为什么要「讲透」</h3>
+          <p>日常的懂，大多是「听过」。真正卡住的地方，要等你试着讲给别人听，才会露出来——这就是费曼学习法：讲一遍，卡住处就是缺口；回去补上，再讲一遍。</p>
+
+          <h3>五步流程</h3>
+          <p><b>01 分析</b>　先读问题，拆成 5–8 个能站住的块，标出容易误解的位置。</p>
+          <p><b>02 拆块</b>　一次只给一块，配一道「误解型」选择题——选项来自真实会犯的错。</p>
+          <p><b>03 敲一敲</b>　你答完它解释；可以自由发言、随时追问，路线跟着答案改。</p>
+          <p><b>04 费曼</b>　用你自己的话讲回来；它只指出缺口，不代你讲。</p>
+          <p><b>05 收口</b>　小测 + 报告；错题写进档案，下次开讲先提醒你。</p>
+
+          <h3>适合 / 不适合</h3>
+          <p>适合：算法证明、游戏机制、物理概念——任何「以为自己懂了」的东西。</p>
+          <p>不适合：一次性事实查询。那种直接搜，更快。</p>
+        </div>
+      </div>
+      <div class="statusbar"><span>第 1 行，第 1 列</span><span>100%</span></div>
+    </section>
+
+    <!-- 知识档案 -->
+    <section class="win" id="win-archive" data-title="知识档案" data-win-icon="archive">
+      <header class="win-title">
+        <i class="t-ico" data-icon="archive"></i>
+        <span class="t-text">知识档案</span>
+        <div class="win-btns">
+          <button class="wbtn" data-act="min" aria-label="最小化"><svg viewBox="0 0 10 10"><rect x="2" y="6.6" width="6" height="1.5" fill="#fff"/></svg></button>
+          <button class="wbtn" data-act="max" aria-label="最大化"><svg viewBox="0 0 10 10"><path d="M2 3h6v5H2z" fill="none" stroke="#fff" stroke-width="1.1"/><path d="M2 3h6" stroke="#fff" stroke-width="1.8"/></svg></button>
+          <button class="wbtn close" data-act="close" aria-label="关闭"><svg viewBox="0 0 10 10"><path d="M2.2 2.2l5.6 5.6M7.8 2.2L2.2 7.8" stroke="#fff" stroke-width="1.6"/></svg></button>
+        </div>
+      </header>
+      <div class="toolbar">
+        <span class="tb-btn">◀</span><span class="tb-btn">▶</span>
+        <div class="addr"><i class="ico" data-icon="archive"></i>知识档案</div>
+      </div>
+      <div class="win-body hbox">
+        <aside class="taskpane">
+          <div class="tp-card"><h4>档案说明</h4><p>下面是样式演示。真实的错题档案在完整版里，收口小测后自动写入。</p></div>
+          <div class="tp-card"><h4>下一个动作</h4><p><a class="tlink" href="#" data-open="app-files">打开完整版档案 →</a></p></div>
+        </aside>
+        <div class="listpane">
+          <div class="list-head"><span>问题</span><span>收起日期</span><span>缺口</span></div>
+          <div class="rows">
+            <div class="frow"><span>二分查找为什么要求单调</span><span>11-28</span><span class="tag">边界收缩</span></div>
+            <div class="frow"><span>抽卡保底的概率怎么算</span><span>11-30</span><span class="tag">期望与分布</span></div>
+            <div class="frow"><span>LIS 贪心为什么是对的</span><span>12-02</span><span class="tag">决策包容性</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="statusbar"><span>3 个对象</span><span></span></div>
+    </section>
+
+    <!-- 设定 -->
+    <section class="win" id="win-settings" data-title="设定 — 讲透" data-win-icon="settings">
+      <header class="win-title">
+        <i class="t-ico" data-icon="settings"></i>
+        <span class="t-text">设定 — 讲透</span>
+        <div class="win-btns">
+          <button class="wbtn" data-act="min" aria-label="最小化"><svg viewBox="0 0 10 10"><rect x="2" y="6.6" width="6" height="1.5" fill="#fff"/></svg></button>
+          <button class="wbtn" data-act="max" aria-label="最大化"><svg viewBox="0 0 10 10"><path d="M2 3h6v5H2z" fill="none" stroke="#fff" stroke-width="1.1"/><path d="M2 3h6" stroke="#fff" stroke-width="1.8"/></svg></button>
+          <button class="wbtn close" data-act="close" aria-label="关闭"><svg viewBox="0 0 10 10"><path d="M2.2 2.2l5.6 5.6M7.8 2.2L2.2 7.8" stroke="#fff" stroke-width="1.6"/></svg></button>
+        </div>
+      </header>
+      <div class="win-body">
+        <div class="tabs">
+          <button class="tab active" data-tab="api">接口</button>
+          <button class="tab" data-tab="persona">人设</button>
+          <button class="tab" data-tab="quiz">出题</button>
+        </div>
+        <div class="tabbody paper">
+          <p class="hint" style="margin:0 0 12px">这里的输入只用于样式演示，不会保存；接口与规则在完整版里生效。</p>
+          <div class="pane" data-pane="api">
+            <label class="fld"><span>接口方式</span>
+              <select><option>Anthropic 官方</option><option>OpenAI 兼容</option></select>
+            </label>
+            <label class="fld"><span>API Key</span>
+              <input type="password" placeholder="sk-ant-…">
+            </label>
+            <label class="fld"><span>模型</span>
+              <input value="claude-opus-5-5">
+            </label>
+            <label class="fld"><span>端点（可选）</span>
+              <input placeholder="https://api.anthropic.com/v1/messages">
+            </label>
+            <label class="chk"><input type="checkbox" checked> 只保存在这台电脑的浏览器里</label>
+          </div>
+          <div class="pane" data-pane="persona" hidden>
+            <label class="fld"><span>教练人设</span>
+              <textarea rows="4">你是一位耐心的费曼教练。说话短、准、不灌鸡汤，先问「这里你是怎么理解的」，再决定要不要往下讲。</textarea>
+            </label>
+            <label class="fld"><span>回答规则</span>
+              <textarea rows="3">一次只问一个问题；答错时先肯定已经对的部分，再指出误解；用户追问就顺着走，不要硬回剧本。</textarea>
+            </label>
+          </div>
+          <div class="pane" data-pane="quiz" hidden>
+            <label class="fld"><span>出题规则</span>
+              <textarea rows="4">选择题的正确答案不许总是最长的那个；干扰项必须是真实会犯的误解，不能凑数；解析先讲错在哪，再讲对的。</textarea>
+            </label>
+            <p class="hint">这套规则会同时用于「敲一敲」与「收口小测」。</p>
+          </div>
+        </div>
+        <div class="dlg-footer">
+          <button class="btn primary" data-open="app-settings">去完整版设定 →</button>
+          <button class="btn" id="settings-cancel">取消</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 我的电脑 -->
+    <section class="win" id="win-computer" data-title="我的电脑" data-win-icon="computer">
+      <header class="win-title">
+        <i class="t-ico" data-icon="computer"></i>
+        <span class="t-text">我的电脑</span>
+        <div class="win-btns">
+          <button class="wbtn" data-act="min" aria-label="最小化"><svg viewBox="0 0 10 10"><rect x="2" y="6.6" width="6" height="1.5" fill="#fff"/></svg></button>
+          <button class="wbtn" data-act="max" aria-label="最大化"><svg viewBox="0 0 10 10"><path d="M2 3h6v5H2z" fill="none" stroke="#fff" stroke-width="1.1"/><path d="M2 3h6" stroke="#fff" stroke-width="1.8"/></svg></button>
+          <button class="wbtn close" data-act="close" aria-label="关闭"><svg viewBox="0 0 10 10"><path d="M2.2 2.2l5.6 5.6M7.8 2.2L2.2 7.8" stroke="#fff" stroke-width="1.6"/></svg></button>
+        </div>
+      </header>
+      <div class="win-body">
+        <div class="paper" style="height:100%; overflow:auto;">
+          <div class="drives">
+            <div class="drive"><i class="ico" data-icon="app"></i><div><b>讲透 (C:)</b><span>本地磁盘 · 已用 8 块</span></div></div>
+            <div class="drive"><i class="ico" data-icon="settings"></i><div><b>接口 (D:)</b><span>可移动磁盘 · 一把 Key</span></div></div>
+            <div class="drive"><i class="ico" data-icon="archive"></i><div><b>鲸歌日记 (E:)</b><span>光驱 · 不给看</span></div></div>
+          </div>
+        </div>
+        <div class="statusbar"><span>3 个对象</span><span></span></div>
+      </div>
+    </section>
+
+    <!-- 回收站 -->
+    <section class="win" id="win-recycle" data-title="回收站" data-win-icon="recycle">
+      <header class="win-title">
+        <i class="t-ico" data-icon="recycle"></i>
+        <span class="t-text">回收站</span>
+        <div class="win-btns">
+          <button class="wbtn" data-act="min" aria-label="最小化"><svg viewBox="0 0 10 10"><rect x="2" y="6.6" width="6" height="1.5" fill="#fff"/></svg></button>
+          <button class="wbtn" data-act="max" aria-label="最大化"><svg viewBox="0 0 10 10"><path d="M2 3h6v5H2z" fill="none" stroke="#fff" stroke-width="1.1"/><path d="M2 3h6" stroke="#fff" stroke-width="1.8"/></svg></button>
+          <button class="wbtn close" data-act="close" aria-label="关闭"><svg viewBox="0 0 10 10"><path d="M2.2 2.2l5.6 5.6M7.8 2.2L2.2 7.8" stroke="#fff" stroke-width="1.6"/></svg></button>
+        </div>
+      </header>
+      <div class="win-body">
+        <div class="paper empty" style="height:100%; display:flex; flex-direction:column;">
+          <i class="big-ico" data-icon="recycle"></i>
+          <p>回收站是空的。</p>
+          <p class="muted">写坏的答案都被汐吃掉了。</p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <div id="taskbar">
+    <button id="start-btn" aria-label="开始">
+      <svg class="flag" viewBox="0 0 22 22" aria-hidden="true">
+        <g transform="translate(1.2 1.2) skewY(-7)">
+          <rect x="0" y="0" width="8.8" height="8.8" rx="1.6" fill="#faf9f5"/>
+          <rect x="10.2" y="0" width="8.8" height="8.8" rx="1.6" fill="#e0a06b"/>
+          <rect x="0" y="10.2" width="8.8" height="8.8" rx="1.6" fill="#c96b4c"/>
+          <rect x="10.2" y="10.2" width="8.8" height="8.8" rx="1.6" fill="#d97757"/>
+        </g>
+      </svg>
+      开始
+    </button>
+    <div id="tasks"></div>
+    <div id="tray">
+      <i class="t-ico"><svg viewBox="0 0 16 16"><path d="M3 6h2l3-2.6v9.2L5 10H3z" fill="#eaf3fb"/><path d="M10.2 5.4c1 .9 1 4.3 0 5.2" stroke="#eaf3fb" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg></i>
+      <i class="t-ico"><svg viewBox="0 0 16 16"><rect x="1.5" y="3.5" width="8" height="6" rx="1" fill="#cfe6fa"/><rect x="6.5" y="7.5" width="8" height="6" rx="1" fill="#8fc0ea" stroke="#0d6fb4" stroke-width=".8"/></svg></i>
+      <span id="clock">--:--</span>
+    </div>
+  </div>
+
+  <div id="start-menu" role="menu">
+    <div class="sm-header">
+      <div class="sm-avatar">汐</div>
+      <div class="sm-user"><b>小汐</b><span>讲透 · 桌面版</span></div>
+    </div>
+    <div class="sm-cols">
+      <div class="sm-left">
+        <div class="sm-sec">固定的程序</div>
+        <button class="sm-item" data-app="home"><i class="ico" data-icon="app"></i>讲透 — 开始</button>
+        <button class="sm-item" data-open="app"><i class="ico" data-icon="app"></i>完整版讲透 ↗</button>
+        <button class="sm-item" data-app="method"><i class="ico" data-icon="method"></i>方法说明</button>
+        <button class="sm-item" data-app="settings"><i class="ico" data-icon="settings"></i>设定</button>
+        <div class="sm-sep"></div>
+        <button class="sm-item" data-app="archive"><i class="ico" data-icon="archive"></i>知识档案</button>
+        <div class="sm-all"><span class="tri"></span>所有程序</div>
+      </div>
+      <div class="sm-right">
+        <div class="sm-sec">&nbsp;</div>
+        <button class="sm-item sm-r" data-app="archive"><i class="ico" data-icon="archive"></i>我的文档</button>
+        <button class="sm-item sm-r" data-app="computer"><i class="ico" data-icon="computer"></i>我的电脑</button>
+        <button class="sm-item sm-r" data-app="settings"><i class="ico" data-icon="settings"></i>控制面板</button>
+        <span class="sm-sep"></span>
+        <button class="sm-item sm-r" data-app="method"><i class="ico" data-icon="method"></i>帮助和支持</button>
+      </div>
+    </div>
+    <div class="sm-footer">
+      <button class="sm-foot-btn" data-act="logout">
+        <svg viewBox="0 0 16 16"><circle cx="5" cy="6" r="3" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M7.2 8.2L13 14M10 11l2-2" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>
+        注销
+      </button>
+      <button class="sm-foot-btn" data-act="shutdown">
+        <svg viewBox="0 0 16 16"><path d="M8 1.5V7" stroke="#ffb3a8" stroke-width="1.7" stroke-linecap="round"/><path d="M4.6 3.6a5.2 5.2 0 1 0 6.8 0" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+        关闭计算机
+      </button>
+    </div>
+  </div>
+
+  <div id="shutdown">
+    <div class="sd-progress">
+      <div class="txt">正在关机…</div>
+      <div class="bar"><i></i></div>
+    </div>
+    <div class="sd-final">
+      <div>
+        <p class="kicker">SLEEP MODE · 2026</p>
+        <h1>汐先睡了。</h1>
+        <p>桌面不会跑，问题也不会跑。明天再讲。</p>
+        <button class="pill" id="reboot-btn">重新开机</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- 图标 ---------- */
+  const ICONS = {
+    app: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="5" width="34" height="38" rx="4" fill="url(#g-book)" stroke="#8a4126" stroke-width="1.5"/><rect x="10.5" y="8.5" width="27" height="31" rx="2.5" fill="#faf9f5"/><path d="M14 15h20M14 20h20M14 25h14M14 30h17" stroke="#cfc7b4" stroke-width="2.2" stroke-linecap="round"/><path d="M33 8.5h4v10l-2-1.6-2 1.6z" fill="#d97757"/></svg>',
+    method: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 4h20l8 8v32H11z" fill="url(#g-page)" stroke="#8a8578" stroke-width="1.5" stroke-linejoin="round"/><path d="M31 4v8h8" fill="#e3ddcb" stroke="#8a8578" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 19h16M16 24h16M16 29h11" stroke="#9fb7d9" stroke-width="2.2" stroke-linecap="round"/><path d="M24 40l4-1 8-8-3-3-8 8z" fill="#d97757" stroke="#8a4126" stroke-width="1"/></svg>',
+    archive: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 12c0-1.7 1.3-3 3-3h11l4 5h18c1.7 0 3 1.3 3 3v23c0 1.7-1.3 3-3 3H7c-1.7 0-3-1.3-3-3z" fill="url(#g-folder-back)" stroke="#a8761c" stroke-width="1.5"/><path d="M6 20h36l-2 18c-.2 1.7-1.5 3-3.2 3H11.2c-1.7 0-3-1.3-3.2-3z" fill="url(#g-folder-front)" stroke="#b07f1e" stroke-width="1.5"/></svg>',
+    settings: '<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="url(#g-metal)" stroke="#6f6b5e" stroke-width="1"><rect x="21" y="2" width="6" height="10" rx="2"/><rect x="21" y="36" width="6" height="10" rx="2"/><rect x="2" y="21" width="10" height="6" rx="2"/><rect x="36" y="21" width="10" height="6" rx="2"/><rect x="21" y="2" width="6" height="10" rx="2" transform="rotate(45 24 24)"/><rect x="21" y="36" width="6" height="10" rx="2" transform="rotate(45 24 24)"/><rect x="2" y="21" width="10" height="6" rx="2" transform="rotate(45 24 24)"/><rect x="36" y="21" width="10" height="6" rx="2" transform="rotate(45 24 24)"/></g><circle cx="24" cy="24" r="15" fill="url(#g-gear)" stroke="#6f6b5e" stroke-width="1.5"/><circle cx="24" cy="24" r="6" fill="#f4f1e6" stroke="#8a8578" stroke-width="1.5"/></svg>',
+    computer: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="6" width="42" height="29" rx="3" fill="#d8d4c6" stroke="#6f6a5c" stroke-width="1.5"/><rect x="6" y="9" width="36" height="21" rx="1.5" fill="url(#g-screen)"/><path d="M6 9h36v6H6z" fill="#fff" opacity=".16"/><text x="24" y="25.5" text-anchor="middle" font-family="Georgia,serif" font-size="13" fill="#faf9f5">讲</text><rect x="18" y="35" width="12" height="3" fill="#b3ae9d"/><path d="M12 39h24l2 4H10z" fill="#c8c3b2" stroke="#6f6a5c" stroke-width="1.2"/></svg>',
+    recycle: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="10" y="11" width="28" height="5" rx="2.5" fill="#d8d4c6" stroke="#6f6a5c" stroke-width="1.2"/><path d="M17.5 9.5V7.6c0-1.2 1-2.1 2.1-2.1h8.8c1.2 0 2.1.9 2.1 2.1v1.9" fill="none" stroke="#6f6a5c" stroke-width="1.4"/><path d="M13 16h22l-2.2 25c-.2 1.7-1.5 3-3.2 3H18.4c-1.7 0-3-1.3-3.2-3z" fill="url(#g-metal)" stroke="#6f6a5c" stroke-width="1.4"/><path d="M19 21v18M24 21v18M29 21v18" stroke="#8a8578" stroke-width="2" stroke-linecap="round"/></svg>'
+  };
+
+  document.querySelectorAll('[data-icon]').forEach(el => {
+    el.innerHTML = ICONS[el.dataset.icon] || '';
+  });
+
+  /* ---------- 窗口系统 ---------- */
+  const desktop = document.getElementById('desktop');
+  const winLayer = document.getElementById('win-layer');
+  const tasksEl = document.getElementById('tasks');
+  const startBtn = document.getElementById('start-btn');
+  const startMenu = document.getElementById('start-menu');
+  const clockEl = document.getElementById('clock');
+  let zTop = 20;
+
+  const SIZES = {
+    home: [780, 620],
+    method: [680, 570],
+    archive: [660, 450],
+    settings: [680, 560],
+    computer: [560, 380],
+    recycle: [520, 300]
+  };
+
+  const wins = {};
+  document.querySelectorAll('.win').forEach(w => {
+    const id = w.id.replace(/^win-/, '');
+    wins[id] = w;
+    w.addEventListener('pointerdown', () => focusWin(w), true);
+  });
+
+  function clamp(v, lo, hi){ return Math.min(Math.max(v, lo), hi); }
+
+  function place(win, id){
+    const [w0, h0] = SIZES[id] || [620, 460];
+    const dw = winLayer.clientWidth, dh = winLayer.clientHeight;
+    const w = Math.min(w0, dw - 48), h = Math.min(h0, dh - 40);
+    win.style.width = w + 'px';
+    win.style.height = h + 'px';
+    const openCount = document.querySelectorAll('.win.open').length;
+    const off = (openCount % 5) * 28;
+    let left = Math.round((dw - w) / 2) + off;
+    if (dw - w >= 130) left = Math.max(left, 122);
+    left = clamp(left, 8, Math.max(8, dw - w - 8));
+    const top = clamp(Math.round((dh - h) / 2) + off - 20, 8, Math.max(8, dh - h - 8));
+    win.style.left = left + 'px';
+    win.style.top = top + 'px';
+    win.classList.remove('max');
+  }
+
+  function focusWin(win){
+    document.querySelectorAll('.win').forEach(o => o.classList.add('inactive'));
+    win.classList.remove('inactive', 'min');
+    win.style.zIndex = ++zTop;
+    syncTasks();
+  }
+
+  function syncTasks(){
+    document.querySelectorAll('.task').forEach(t => {
+      const win = wins[t.dataset.app];
+      if (!win) return;
+      const open = win.classList.contains('open');
+      const active = open && !win.classList.contains('min') && !win.classList.contains('inactive');
+      t.classList.toggle('active', active);
+      t.classList.toggle('pressed', open && win.classList.contains('min'));
+    });
+  }
+
+  function ensureTask(id){
+    if (tasksEl.querySelector('.task[data-app="' + id + '"]')) return;
+    const win = wins[id];
+    const t = document.createElement('button');
+    t.className = 'task';
+    t.dataset.app = id;
+    t.innerHTML = '<i class="task-ico">' + (ICONS[win.dataset.winIcon] || '') + '</i><span></span>';
+    t.querySelector('span').textContent = win.dataset.title;
+    t.addEventListener('click', () => {
+      if (!win.classList.contains('open')) return;
+      if (win.classList.contains('min')) { win.classList.remove('min'); focusWin(win); }
+      else if (win.classList.contains('inactive')) { focusWin(win); }
+      else { minimize(win); }
+    });
+    tasksEl.appendChild(t);
+    syncTasks();
+  }
+
+  function openApp(id){
+    const win = wins[id];
+    if (!win) return;
+    if (!win.classList.contains('open')) {
+      place(win, id);
+      if (winLayer.clientWidth < 720) win.classList.add('max');
+      win.classList.add('open');
+      ensureTask(id);
+    }
+    win.classList.remove('min');
+    focusWin(win);
+    return win;
+  }
+
+  function minimize(win){
+    win.classList.add('min');
+    const rest = [...document.querySelectorAll('.win.open:not(.min)')];
+    if (rest.length) {
+      focusWin(rest.reduce((a, b) => (+a.style.zIndex || 0) > (+b.style.zIndex || 0) ? a : b));
+    } else {
+      document.querySelectorAll('.win').forEach(o => o.classList.add('inactive'));
+      syncTasks();
+    }
+  }
+
+  function closeWin(win){
+    win.classList.remove('open', 'min', 'max');
+    win.style.left = win.style.top = win.style.width = win.style.height = '';
+    const id = win.id.replace(/^win-/, '');
+    const t = tasksEl.querySelector('.task[data-app="' + id + '"]');
+    if (t) t.remove();
+    const rest = [...document.querySelectorAll('.win.open:not(.min)')];
+    if (rest.length) {
+      focusWin(rest.reduce((a, b) => (+a.style.zIndex || 0) > (+b.style.zIndex || 0) ? a : b));
+    } else {
+      document.querySelectorAll('.win').forEach(o => o.classList.add('inactive'));
+      syncTasks();
+    }
+  }
+
+  function toggleMax(win){
+    win.classList.toggle('max');
+    focusWin(win);
+  }
+
+  /* ---------- 拖动 ---------- */
+  document.querySelectorAll('.win').forEach(win => {
+    const title = win.querySelector('.win-title');
+    title.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('.wbtn') || win.classList.contains('max')) return;
+      focusWin(win);
+      const startX = e.clientX, startY = e.clientY;
+      const ox = parseFloat(win.style.left) || 0;
+      const oy = parseFloat(win.style.top) || 0;
+      const layerW = winLayer.clientWidth, layerH = winLayer.clientHeight;
+      function move(ev){
+        win.style.left = clamp(ox + ev.clientX - startX, -(win.offsetWidth - 120), layerW - 120) + 'px';
+        win.style.top = clamp(oy + ev.clientY - startY, 0, layerH - 28) + 'px';
+      }
+      function up(){
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      }
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      e.preventDefault();
+    });
+    title.addEventListener('dblclick', e => {
+      if (e.target.closest('.wbtn')) return;
+      toggleMax(win);
+    });
+    win.querySelectorAll('.wbtn').forEach(b => {
+      b.addEventListener('click', e => {
+        e.stopPropagation();
+        const act = b.dataset.act;
+        if (act === 'min') minimize(win);
+        else if (act === 'max') toggleMax(win);
+        else closeWin(win);
+      });
+    });
+  });
+
+  /* ---------- 桌面图标 ---------- */
+  document.querySelectorAll('#icons .icon').forEach(ic => {
+    ic.addEventListener('click', e => {
+      e.stopPropagation();
+      document.querySelectorAll('#icons .icon').forEach(o => o.classList.remove('sel'));
+      ic.classList.add('sel');
+    });
+    ic.addEventListener('dblclick', () => openApp(ic.dataset.app));
+    ic.addEventListener('keydown', e => {
+      if (e.key === 'Enter') openApp(ic.dataset.app);
+    });
+  });
+
+  desktop.addEventListener('pointerdown', e => {
+    if (e.target.closest('.icon, .win, #taskbar, #start-menu, .msgbox')) return;
+    document.querySelectorAll('#icons .icon').forEach(o => o.classList.remove('sel'));
+  });
+
+  /* ---------- 开始菜单 ---------- */
+  function toggleStart(force){
+    const open = force !== undefined ? force : !startMenu.classList.contains('open');
+    startMenu.classList.toggle('open', open);
+    startBtn.classList.toggle('open', open);
+  }
+  startBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    toggleStart();
+  });
+  document.addEventListener('pointerdown', e => {
+    if (!startMenu.classList.contains('open')) return;
+    if (startMenu.contains(e.target) || startBtn.contains(e.target)) return;
+    toggleStart(false);
+  });
+  document.querySelectorAll('.sm-item').forEach(item => {
+    item.addEventListener('click', () => {
+      toggleStart(false);
+      openApp(item.dataset.app);
+    });
+  });
+  document.querySelectorAll('[data-act="logout"]').forEach(b => {
+    b.addEventListener('click', () => {
+      toggleStart(false);
+      msgBox('注销 Windows', '现在没有登录会话。\n刷新一下页面，就当重新登录了。');
+    });
+  });
+  document.querySelectorAll('[data-act="shutdown"]').forEach(b => {
+    b.addEventListener('click', () => {
+      toggleStart(false);
+      const sd = document.getElementById('shutdown');
+      sd.classList.add('show');
+      setTimeout(() => sd.classList.add('final'), 1500);
+    });
+  });
+  document.getElementById('reboot-btn').addEventListener('click', () => location.reload());
+
+  /* ---------- 消息框 ---------- */
+  function msgBox(title, text){
+    return new Promise(resolve => {
+      const mb = document.createElement('div');
+      mb.className = 'msgbox';
+      mb.innerHTML =
+        '<div class="mb-title"><span></span>' +
+          '<button class="wbtn close" aria-label="关闭"><svg viewBox="0 0 10 10"><path d="M2.2 2.2l5.6 5.6M7.8 2.2L2.2 7.8" stroke="#fff" stroke-width="1.6"/></svg></button>' +
+        '</div>' +
+        '<div class="mb-body"><div class="mb-ico">i</div><div class="mb-text"></div></div>' +
+        '<div class="mb-foot"><button class="btn primary mb-ok">确定</button></div>';
+      mb.querySelector('.mb-title span').textContent = title;
+      mb.querySelector('.mb-text').textContent = text;
+      desktop.appendChild(mb);
+      const dw = desktop.clientWidth, dh = desktop.clientHeight - 30;
+      mb.style.left = Math.round((dw - 384) / 2) + 'px';
+      mb.style.top = Math.max(12, Math.round((dh - mb.offsetHeight) / 2) - 20) + 'px';
+      const close = () => { if (mb.parentNode) mb.remove(); resolve(); };
+      mb.querySelector('.mb-ok').addEventListener('click', close);
+      mb.querySelector('.wbtn.close').addEventListener('click', close);
+      mb.querySelector('.mb-ok').focus();
+    });
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      toggleStart(false);
+      document.querySelectorAll('.msgbox').forEach(m => m.remove());
+    }
+  });
+
+  /* ---------- 讲透开始窗口交互 ---------- */
+  const ASK_HOST = (location.protocol === 'file:' || location.hostname === 'localhost') ? '127.0.0.1' : location.hostname;
+  const APP_URL = (location.protocol === 'file:' ? 'http:' : location.protocol) + '//' + ASK_HOST + ':8391/index.html';
+  function openAppTab(url){
+    const w = window.open(url, '_blank');
+    if (w) { try { w.opener = null; } catch (e) {} }
+    else { location.href = url; }
+  }
+  document.querySelectorAll('[data-open]').forEach(el => {
+    el.addEventListener('click', e => {
+      e.preventDefault();
+      const kind = el.dataset.open;
+      const url = kind === 'app-files' ? APP_URL + '#/files'
+        : kind === 'app-settings' ? APP_URL + '#/settings'
+        : APP_URL;
+      openAppTab(url);
+    });
+  });
+
+  const askInput = document.getElementById('ask-input');
+  document.querySelectorAll('.chip').forEach(c => {
+    c.addEventListener('click', () => {
+      askInput.value = c.dataset.fill;
+      askInput.focus();
+    });
+  });
+  document.getElementById('ask-go').addEventListener('click', () => {
+    const q = askInput.value.trim();
+    openAppTab(APP_URL + (q ? '?q=' + encodeURIComponent(q) : ''));
+  });
+
+  /* ---------- 档案 / 设定 ---------- */
+  document.querySelectorAll('.tlink[data-app]').forEach(a => {
+    a.addEventListener('click', e => { e.preventDefault(); openApp(a.dataset.app); });
+  });
+  document.querySelectorAll('.frow').forEach(r => {
+    r.addEventListener('click', () => {
+      document.querySelectorAll('.frow').forEach(o => o.classList.remove('sel'));
+      r.classList.add('sel');
+    });
+  });
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      document.querySelectorAll('.pane').forEach(p => {
+        p.hidden = p.dataset.pane !== tab.dataset.tab;
+      });
+    });
+  });
+  document.getElementById('settings-cancel').addEventListener('click', () => {
+    closeWin(wins.settings);
+  });
+
+  /* ---------- 时钟 ---------- */
+  function tick(){
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    clockEl.textContent = hh + ':' + mm;
+    clockEl.title = d.toLocaleDateString('zh-CN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  /* ---------- 尺寸变化时收一收窗口 ---------- */
+  window.addEventListener('resize', () => {
+    const dw = winLayer.clientWidth, dh = winLayer.clientHeight;
+    document.querySelectorAll('.win.open:not(.max)').forEach(w => {
+      w.style.left = clamp(parseFloat(w.style.left) || 0, -(w.offsetWidth - 120), Math.max(0, dw - 120)) + 'px';
+      w.style.top = clamp(parseFloat(w.style.top) || 0, 0, Math.max(0, dh - 28)) + 'px';
+    });
+  });
+
+  /* ---------- 开场 ---------- */
+  openApp('home');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>讲透 · 一块一块讲到真懂</title>
+<link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3' y='3' width='26' height='26' rx='5' fill='%23d97757'/><text x='16' y='23' font-family='Georgia,serif' font-size='17' text-anchor='middle' fill='%23faf9f5'>讲</text></svg>">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/app.css">
+</head>
+<body data-theme="anthropic">
+<div id="boot" aria-hidden="true">
+  <div class="boot-inner">
+    <span class="boot-tag">讲透</span>
+    <span class="boot-sub">理解测定</span>
+    <span class="boot-line"></span>
+  </div>
+</div>
+<div id="wipe" aria-hidden="true"></div>
+<div id="cursorlight" aria-hidden="true"></div>
+<div id="scrollline" aria-hidden="true"></div>
+<canvas id="backdrop" aria-hidden="true"></canvas>
+<div class="shell">
+
+  <!-- ============ 封面 ============ -->
+  <section id="screen-start" class="screen">
+    <header class="masthead">
+      <div class="brand">
+        <a class="brand-home" href="#/"><span class="brand-tag">讲透</span></a>
+        <span class="brand-sub">理解测定</span>
+      </div>
+      <nav class="nav" aria-label="主导航">
+        <a class="nav-link active" href="#/" data-page="home">首页</a>
+        <a class="nav-link" href="#/files" data-page="files">档案</a>
+        <a class="nav-link" href="#/method" data-page="method">方法</a>
+        <a class="nav-link" href="#/settings" data-page="settings">设定</a>
+      </nav>
+      <div class="masthead-right">
+        <div class="masthead-meta">BUILD 0.9</div>
+      </div>
+    </header>
+
+    <main class="pages">
+      <!-- 首页 -->
+      <section class="page" id="page-home" data-page="home">
+        <div class="hero-grid">
+          <div class="hero-main">
+            <h1 class="hero">把问题，<br>拆到透<span class="dot">。</span></h1>
+            <p class="hero-flow">
+              <span>拆成几块</span><span>每块敲一敲</span><span>收口复述</span><span>交出报告</span>
+            </p>
+          </div>
+          <div class="hero-note">
+            <p class="tagline">它不是把答案讲得更细，而是把你<b>以为懂了、其实糊着</b>的地方，一块一块敲出来。</p>
+            <nav class="hero-files" aria-label="内置档案">
+              <span class="hero-files-label">内置档案</span>
+              <button class="hero-file" type="button" data-lesson="binary">
+                <span class="hf-no">F-01</span><span class="hf-name">二分答案为什么是对的？</span>
+              </button>
+              <button class="hero-file" type="button" data-lesson="gacha">
+                <span class="hf-no">F-02</span><span class="hf-name">抽卡保底到底怎么设计的？</span>
+              </button>
+              <button class="hero-file" type="button" data-lesson="prism">
+                <span class="hf-no">F-03</span><span class="hf-name">彩虹为什么是弯的？</span>
+              </button>
+              <button class="hero-file" type="button" data-lesson="pendulum">
+                <span class="hf-no">F-04</span><span class="hf-name">摆钟为什么靠一根摆杆走时？</span>
+              </button>
+              <p class="hero-files-note">四篇都能直接开讲，不需要接口。</p>
+            </nav>
+          </div>
+        </div>
+
+        <section class="band start-band">
+          <div class="band-head">
+            <span class="band-name">输入</span>
+            <span class="band-line"></span>
+            <span class="band-note">丢一个问题，或直接从档案开始</span>
+          </div>
+          <form id="ask-form" class="ask">
+            <textarea id="question" rows="2" placeholder="把问题，或一个你想验证的结论丢进来……"></textarea>
+            <div class="ask-row">
+              <span class="ask-hint">内置档案不用接口；自由模式需要先在「设定」里接入模型。</span>
+              <button class="ask-go" type="submit">开始拆解 <span aria-hidden="true">→</span></button>
+            </div>
+          </form>
+          <p id="start-note"></p>
+          <div class="review-strip hidden" id="review-strip">
+            <span class="review-strip-tag">该复习了</span>
+            <span class="review-strip-body" id="review-strip-text"></span>
+            <button class="btn resume-go" id="btn-review-start" type="button">重测</button>
+            <button class="linkbtn" id="btn-review-later" type="button">今天不测</button>
+          </div>
+          <div class="resume hidden" id="resume-strip">
+            <span class="resume-tag">上次没走完</span>
+            <span class="resume-body"><b id="resume-title"></b><span class="resume-meta" id="resume-meta"></span></span>
+            <button class="btn resume-go" id="btn-resume" type="button">继续这节课</button>
+            <button class="linkbtn" id="btn-resume-drop" type="button">不要了</button>
+          </div>
+          <div class="ask-samples">
+            <span class="ask-samples-label">不知道从哪问起？试试：</span>
+            <button class="sample-q" type="button">二分查找为什么能锁定唯一答案？</button>
+            <button class="sample-q" type="button">保底机制真的改变了单抽概率吗？</button>
+            <button class="sample-q" type="button">彩虹为什么是弧形而不是一条？</button>
+          </div>
+        </section>
+
+        <section class="band try-band">
+          <div class="try" data-try="gacha">
+            <span class="crop" aria-hidden="true"></span>
+            <div class="try-head">
+              <span class="try-label">试敲一下</span>
+              <span class="try-hint">不用输入，不用接口——先看一眼它怎么回你</span>
+            </div>
+            <p class="try-q">保底 90 抽，真正改变的是什么？</p>
+            <div class="try-options"></div>
+            <p class="try-note hidden"></p>
+          </div>
+        </section>
+
+      </section>
+
+      <!-- 档案 -->
+      <section class="page hidden" id="page-files" data-page="files">
+        <div class="page-head">
+          <h2 class="page-title">档案库<span class="dot">。</span></h2>
+          <p class="page-sub">内置的四篇示例、你收藏的实验，和上次没站稳的地方。</p>
+        </div>
+
+        <div class="archive hidden" id="archive-card">
+          <div class="archive-head">
+            <span>复习档案 · REVIEW</span>
+            <button id="archive-close" class="linkbtn" type="button">收起</button>
+          </div>
+          <p id="archive-text" class="archive-text"></p>
+          <div class="actions">
+            <button class="btn ghost" id="archive-retest" type="button">重测这些点</button>
+          </div>
+        </div>
+
+        <section class="band files-band">
+          <div class="band-head">
+            <span class="band-name">内置档案</span>
+            <span class="band-line"></span>
+            <span class="band-note">四份可以马上开讲的档案</span>
+          </div>
+          <div class="examples file-grid">
+            <button class="chip" type="button" data-lesson="binary">
+              <span class="fno">F-01</span><span class="fname">二分答案为什么是对的？</span>
+              <span class="fdesc">判定 + 单调 + 不变量，用数轴把二分拆开。</span><span class="fgo">↗</span>
+            </button>
+            <button class="chip" type="button" data-lesson="gacha">
+              <span class="fno">F-02</span><span class="fname">抽卡保底到底怎么设计的？</span>
+              <span class="fdesc">硬/软保底、分布与期望，跑 2000 人看长尾。</span><span class="fgo">↗</span>
+            </button>
+            <button class="chip" type="button" data-lesson="prism">
+              <span class="fno">F-03</span><span class="fname">彩虹为什么是弯的？</span>
+              <span class="fdesc">真实折射与色散，转动棱镜看七色带。</span><span class="fgo">↗</span>
+            </button>
+            <button class="chip" type="button" data-lesson="pendulum">
+              <span class="fno">F-04</span><span class="fname">摆钟为什么靠一根摆杆走时？</span>
+              <span class="fdesc">摆长、重力与周期，亲手验证 T ∝ √L。</span><span class="fgo">↗</span>
+            </button>
+          </div>
+          <p class="files-note">内置档案不需要接口；点开就能走完「讲解 → 敲 → 复述 → 报告」。自由模式才需要 Key。</p>
+        </section>
+
+        <section class="band lab-band" id="lab-band">
+          <div class="band-head">
+            <span class="band-name">我的实验作品集</span>
+            <span class="band-line"></span>
+            <span class="band-note" id="lab-note">收藏过的实验会成为之后生成的参考</span>
+          </div>
+          <div class="lab-list" id="lab-list"></div>
+          <p class="lab-empty note" id="lab-empty">还没有收藏。上自由模式时，看到喜欢的实验，点「收藏这个实验」，就会出现在这里。</p>
+          <div class="lab-forms-row">
+            <p class="lab-forms" id="lab-forms"></p>
+            <button class="linkbtn hidden" id="lab-clear-forms" type="button">清空形式记忆</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- 方法 -->
+      <section class="page hidden" id="page-method" data-page="method">
+        <div class="page-head">
+          <h2 class="page-title">讲透是什么<span class="dot">。</span></h2>
+          <p class="page-sub">它怎么工作、怎么讲，整套都长在费曼学习法上。</p>
+        </div>
+
+        <div class="method-layout">
+          <nav class="page-toc" aria-label="本页目录">
+            <span class="toc-k">本页</span>
+            <button class="toc-link" type="button" data-scroll="m-what">这是什么</button>
+            <button class="toc-link" type="button" data-scroll="m-how">它怎么工作</button>
+            <button class="toc-link" type="button" data-scroll="m-method">方法</button>
+            <button class="toc-link" type="button" data-scroll="m-feynman">费曼</button>
+            <button class="toc-link" type="button" data-scroll="m-fit">适合与不适合</button>
+          </nav>
+          <div class="method-body">
+
+        <section class="band what-band" id="m-what">
+          <div class="band-head">
+            <span class="band-name">这是什么</span>
+            <span class="band-line"></span>
+            <span class="band-note">带着问题来，讲到能复述</span>
+          </div>
+          <div class="doc">
+            <p>「讲透」是一个<b>理解测定工具</b>。你带着一个问题、或一个想验证的结论来，它不急着给答案：先分析，再把问题拆成几块，一块一块讲到你能用自己的话复述清楚——每块讲完都会「敲一敲」，错项对应真实误解，不想选就自由发言，随时可以追问。</p>
+            <p>收口时它会请你做一次<b>费曼复述</b>、出一套<b>收口小测</b>，最后交给你一份报告：结论、走过的路线、敲晃清单与用量；没站稳的点存进复习档案，下次先重测它们。</p>
+            <p><b>给谁用：</b>要把一个知识点真正讲到自己能复述的人——OI 题、游戏机制、物理概念都行；只是查事实或名词解释，直接搜索更快。</p>
+          </div>
+        </section>
+
+        <section class="band how-band" id="m-how">
+          <div class="band-head">
+            <span class="band-name">它怎么工作</span>
+            <span class="band-line"></span>
+            <span class="band-note">四步，一步一停</span>
+          </div>
+          <div class="pipeline">
+            <div class="pipe">
+              <span class="pipe-no">01 · 分析</span>
+              <span class="pipe-t">先看清它是什么</span>
+              <p>两三句话点出问题真正在问什么、最容易糊的地方在哪；给一个结论就先判断它站不站得住。</p>
+            </div>
+            <div class="pipe">
+              <span class="pipe-no">02 · 拆块</span>
+              <span class="pipe-t">一次只讲一个概念</span>
+              <p>讲完就停，路线只是暂定：答得顺就合并后面的步子，卡住就临时加深。</p>
+            </div>
+            <div class="pipe">
+              <span class="pipe-no">03 · 敲一敲</span>
+              <span class="pipe-t">三条通道测边界</span>
+              <p>误解型选项、自由发言、随时追问；答错或说糊，就换讲法再来。</p>
+            </div>
+            <div class="pipe">
+              <span class="pipe-no">04 · 收口</span>
+              <span class="pipe-t">复述、小测、报告</span>
+              <p>费曼复述找缺口，小测抽查整条路线，最后生成报告并写入复习档案。</p>
+            </div>
+          </div>
+        </section>
+
+        <div class="band method-band" id="m-method">
+          <div class="band-head">
+            <span class="band-name">方法</span>
+            <span class="band-line"></span>
+            <span class="band-note">拆块、敲一敲、敲晃清单</span>
+          </div>
+          <div class="method">
+            <div class="method-item">
+              <span class="method-k">拆块</span>
+              <p>一次只讲一个概念，讲完就停——不把一整篇答案糊过来。</p>
+            </div>
+            <div class="method-item">
+              <span class="method-k">敲一敲</span>
+              <p>每个概念后敲一下：错项对应真实误解；不想选，也可以直接用自己的话回答。</p>
+            </div>
+            <div class="method-item">
+              <span class="method-k">敲晃清单</span>
+              <p>收口时列出「以为懂了、其实糊着」的位置，下次先从这里复习。</p>
+            </div>
+          </div>
+
+          <div class="try" data-try="binary">
+            <span class="crop" aria-hidden="true"></span>
+            <div class="try-head">
+              <span class="try-label">试敲一下</span>
+              <span class="try-hint">选一个，看看敲一敲怎么回你</span>
+            </div>
+            <p class="try-q">「二分答案」能成立，真正的命门是哪一个？</p>
+            <div class="try-options" id="try-options"></div>
+            <p class="try-note hidden" id="try-note"></p>
+          </div>
+        </div>
+
+        <div class="band feynman-band" id="m-feynman">
+          <div class="band-head">
+            <span class="band-name">费曼</span>
+            <span class="band-line"></span>
+            <span class="band-note">讲到完全不懂的人也能听懂</span>
+          </div>
+          <div class="feynman">
+            <p class="feynman-lead">整个「讲透」都长在费曼学习法上：<b>把一件事讲给完全不懂的人听，卡壳的地方，就是你没真懂的地方。</b></p>
+            <div class="feynman-figure" aria-hidden="true">
+              <svg viewBox="0 0 620 128">
+                <g font-family="Microsoft YaHei, PingFang SC, sans-serif">
+                  <rect x="20" y="28" width="160" height="52" fill="none" stroke="#141413" stroke-width="1.5"/>
+                  <text x="100" y="59" font-size="12.5" fill="#141413" text-anchor="middle">讲给完全不懂的人</text>
+                  <path d="M188,54 h30" stroke="#141413" stroke-width="1.5"/>
+                  <path d="M212,50 l8,4 -8,4" fill="none" stroke="#141413" stroke-width="1.5"/>
+                  <rect x="230" y="28" width="160" height="52" fill="none" stroke="#d97757" stroke-width="1.5" stroke-dasharray="5 4"/>
+                  <text x="310" y="52" font-size="12.5" fill="#a94f32" text-anchor="middle">卡住的地方</text>
+                  <text x="310" y="68" font-size="11" fill="#a94f32" text-anchor="middle">= 缺口</text>
+                  <path d="M398,54 h30" stroke="#141413" stroke-width="1.5"/>
+                  <path d="M422,50 l8,4 -8,4" fill="none" stroke="#141413" stroke-width="1.5"/>
+                  <rect x="440" y="28" width="160" height="52" fill="none" stroke="#141413" stroke-width="1.5"/>
+                  <text x="520" y="52" font-size="12.5" fill="#141413" text-anchor="middle">回去补上</text>
+                  <text x="520" y="68" font-size="11" fill="#6b675c" text-anchor="middle">换更简单的说法，再讲</text>
+                  <path d="M310,88 v16 H100 v-16" fill="none" stroke="#a94f32" stroke-width="1.5" stroke-dasharray="4 4"/>
+                  <path d="M96,94 l4,-8 4,8" fill="none" stroke="#a94f32" stroke-width="1.5"/>
+                  <text x="205" y="118" font-size="11" fill="#a94f32" text-anchor="middle">补上，再讲一遍</text>
+                </g>
+              </svg>
+            </div>
+            <ol class="feynman-steps">
+              <li><span>01</span>选一个概念，别贪多。</li>
+              <li><span>02</span>用大白话讲出来——不许用没解释的术语。</li>
+              <li><span>03</span>讲不下去的地方就是缺口，回去补。</li>
+              <li><span>04</span>换一个更简单的说法，再讲一遍。</li>
+            </ol>
+            <p class="feynman-note">所以每篇讲透收口之后，会请你用三句话复述一遍，并帮你找缺口——这一步就是费曼。</p>
+          </div>
+        </div>
+        <div class="band fit-band" id="m-fit">
+          <div class="band-head">
+            <span class="band-name">适合与不适合</span>
+            <span class="band-line"></span>
+            <span class="band-note">什么时候该用，什么时候别用</span>
+          </div>
+          <div class="fit">
+            <div class="fit-col">
+              <h4>适合</h4>
+              <ul>
+                <li>搞清「为什么」类的概念，比如「二分为什么是对的」。</li>
+                <li>学完新东西想自测到底懂没懂。</li>
+                <li>验证一个论断或方案是否站得住。</li>
+                <li>比赛前复盘自己的薄弱点。</li>
+              </ul>
+            </div>
+            <div class="fit-col">
+              <h4>不建议</h4>
+              <ul>
+                <li>快速查事实或名词解释（直接搜索更快）。</li>
+                <li>生成大段代码、文章或方案（这里只讲解）。</li>
+                <li>需要实时资讯的问题（它只依靠模型已有知识）。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- 设定 -->
+      <section class="page hidden" id="page-settings" data-page="settings">
+        <div class="page-head">
+          <h2 class="page-title">接口与教练<span class="dot">。</span></h2>
+          <p class="page-sub">先接上模型，再用人设和规则把它的说话方式调成你的。</p>
+        </div>
+
+        <div class="settings-grid">
+        <article class="settings-card">
+          <h3>接口</h3>
+          <label class="field">
+            <span>接口类型</span>
+            <select id="api-provider">
+              <option value="anthropic">Anthropic（官方）</option>
+              <option value="compat">OpenAI 兼容（自定义）</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>API Key</span>
+            <input id="api-key" type="password" autocomplete="off" placeholder="sk-…">
+          </label>
+          <label class="field hidden" id="field-base">
+            <span>Base URL</span>
+            <input id="api-base" type="text" autocomplete="off" placeholder="https://api.deepseek.com/v1">
+          </label>
+          <label class="field">
+            <span>模型</span>
+            <input id="api-model" type="text" autocomplete="off" placeholder="claude-opus-5-5">
+          </label>
+          <p class="note" id="api-status"></p>
+          <p class="note api-note">Key 只保存在本机浏览器（localStorage）；请求从浏览器直接发往你填写的接口，不经过任何中间服务器。费用按你的接口账户计费；单次讲透最多 300K token。还没有 Key？<a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">去 Anthropic 控制台申请 ↗</a>；兼容接口请到对应服务商申请。</p>
+          <p class="note api-note">自由模式遇到没有内置实验的主题时，会再调用一次模型，现场生成一个互动实验；它在隔离沙箱里运行，读不到这里的 Key，也不能联网。这次调用计入 token。</p>
+          <div class="modal-actions">
+            <button id="api-test" class="btn ghost" type="button">测试连接</button>
+            <button id="api-save" class="btn primary" type="button">保存接口</button>
+          </div>
+        </article>
+
+        <article class="settings-card">
+          <h3>教练</h3>
+          <label class="field-label" for="set-persona">教练人设</label>
+          <textarea id="set-persona" class="set-textarea" rows="3" placeholder="例：语气沉稳，像一位耐心的教练；先结论后解释，不用列表，不说教。"></textarea>
+          <label class="field-label" for="set-answers">回答规则</label>
+          <textarea id="set-answers" class="set-textarea" rows="3" placeholder="例：用中文口语；先说结论；每次回答克制、简短。"></textarea>
+          <label class="field-label" for="set-quiz">出题规则</label>
+          <textarea id="set-quiz" class="set-textarea" rows="3" placeholder="例：所有选项长度尽量相近，避免正确答案明显最长；正确选项位置随机；错误选项要对应真实误区、同样可信；题干不泄露答案。"></textarea>
+          <p class="note">留空则使用内置默认。规则会加进之后的每一次生成——包括敲一敲和小测。</p>
+          <div class="keyrow">
+            <button id="set-save" class="btn ghost" type="button">保存设定</button>
+            <button id="set-default" class="linkbtn" type="button">恢复默认</button>
+          </div>
+          <p class="note" id="set-status"></p>
+        </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>讲透 · BUILD 0.9　内置档案：二分答案 / 抽卡保底 / 彩虹 / 摆钟</p>
+    </footer>
+  </section>
+
+  <!-- ============ 加载 ============ -->
+  <section id="screen-loading" class="screen hidden">
+    <div class="loader">
+      <div class="scanner" aria-hidden="true"></div>
+      <p id="loading-text">正在画路线图……</p>
+      <p class="note">它先拆路线，再只讲第一块——后面的，等你答完再决定。</p>
+    </div>
+  </section>
+
+  <!-- ============ 讲解 ============ -->
+  <section id="screen-lesson" class="screen hidden">
+    <div class="deck">
+      <aside class="rail">
+        <div class="rail-top">
+          <button id="btn-quit" class="linkbtn" type="button">← 换一题</button>
+          <div class="rail-file">
+            <span class="rail-k">档案</span>
+            <span id="lesson-title-mini" class="rail-title"></span>
+          </div>
+          <div class="rail-num">
+            <span id="block-index">01</span><span id="block-total">/ 04</span>
+          </div>
+          <div class="rail-progress">
+            <div class="rail-head"><span>进度</span></div>
+            <div class="segments" id="segments"></div>
+            <div class="budget hidden" id="budget-line"></div>
+          </div>
+          <button id="btn-conclude" class="btn ghost hidden" type="button">够了，收口</button>
+        </div>
+      </aside>
+
+      <main class="stage">
+        <div class="thread hidden" id="thread" aria-live="polite"></div>
+        <article class="block" id="block-card">
+          <div class="block-grid">
+            <div class="block-main">
+              <div class="assessment hidden" id="assessment">
+                <span class="as-label">ASSESS</span><span id="assessment-text"></span>
+              </div>
+              <div class="block-eyebrow" id="block-eyebrow"></div>
+              <h2 class="block-title" id="block-title"></h2>
+              <div class="block-body" id="block-body"></div>
+            </div>
+            <aside class="block-aside" aria-hidden="true">
+              <span class="ba-k">本块</span>
+              <span class="ba-n" id="block-aside-num">01</span>
+              <span class="ba-total" id="block-aside-total">/ 04</span>
+              <p class="ba-note">先读这一块，再敲一敲；实验读数会进收口报告。</p>
+            </aside>
+          </div>
+          <div class="block-figure" id="block-figure" hidden></div>
+          <div class="probe" id="probe">
+            <span class="crop" aria-hidden="true"></span>
+            <span class="probe-label">敲一敲</span>
+            <p class="probe-q" id="probe-q"></p>
+            <div class="options" id="probe-options"></div>
+            <div class="self-note hidden" id="self-note">
+              <label class="self-label" for="self-input">说说你的理解，或直接追问 / SPEAK · ASK</label>
+              <textarea id="self-input" rows="2" placeholder="不用挑选项——用自己的话讲讲；或者把你想问的问出来。"></textarea>
+              <div class="self-row">
+                <span class="self-hint">「就这样说」让它评估你的理解；「追问」只是提问，不推进。</span>
+                <span class="self-actions">
+                  <button id="btn-ask" class="btn small" type="button">追问</button>
+                  <button id="btn-speak" class="btn small" type="button">就这样说</button>
+                </span>
+              </div>
+            </div>
+            <div class="probe-note hidden" id="probe-note"></div>
+          </div>
+          <div class="actions" id="block-actions"></div>
+        </article>
+      </main>
+    </div>
+  </section>
+
+  <!-- ============ 复习 ============ -->
+  <section id="screen-review" class="screen hidden">
+    <div class="review-shell">
+      <header class="review-head">
+        <span class="review-k">复习</span>
+        <h2 id="review-title">今天要重测的点</h2>
+        <p class="note" id="review-sub">换个问法再敲一遍：答稳了，它会晚点再来；还晃，明天继续。</p>
+      </header>
+      <article class="block review-card">
+        <div id="review-body" aria-live="polite"></div>
+        <div class="actions" id="review-actions"></div>
+      </article>
+      <p class="note review-exit"><button class="linkbtn" id="btn-review-exit" type="button">← 先不复习，回首页</button></p>
+    </div>
+  </section>
+
+  <!-- ============ 结尾 ============ -->
+  <section id="screen-end" class="screen hidden">
+    <div class="end-head">
+      <h2>收口了<span class="dot">。</span></h2>
+      <p id="end-sub"></p>
+    </div>
+    <article class="block feynman-card" id="feynman-card">
+      <h3>费曼复述</h3>
+      <p class="note feynman-prompt" id="feynman-prompt">用三句话，把这件事讲给一个完全不懂的人听——中途卡住的地方，就是缺口。</p>
+      <textarea id="feynman-input" rows="3" placeholder="比如：这件事其实就是……"></textarea>
+      <div class="actions">
+        <button class="btn primary" id="btn-feynman" type="button">帮我找缺口</button>
+      </div>
+      <div id="feynman-result" class="feynman-result hidden"></div>
+    </article>
+    <article class="block quiz-card" id="quiz-card">
+      <h3>收口小测</h3>
+      <p class="note" id="quiz-prompt">用几道题把整条路抽查一遍：至少一道考你晃过的点，一道找错误说法，一道换情境应用。</p>
+      <div class="actions">
+        <button class="btn primary" id="btn-quiz" type="button">出 3 道小测</button>
+      </div>
+      <div id="quiz-body" class="quiz-body hidden"></div>
+      <div id="quiz-result" class="quiz-result hidden"></div>
+    </article>
+    <article class="block conclusion">
+      <h3 id="conclusion-title"></h3>
+      <ul id="conclusion-points"></ul>
+    </article>
+    <article class="block fuzzy">
+      <h3>这次敲晃的地方</h3>
+      <ul id="fuzzy-list"></ul>
+      <p id="fuzzy-empty" class="note hidden">每一敲都站住了。这篇可以先放下，过两天回来再敲一遍——还站得住，才是真的懂了。</p>
+    </article>
+    <article class="block report">
+      <h3>报告概览</h3>
+      <div class="report-verdict" id="report-verdict"><span id="report-verdict-text">还没做收口小测——做完小测，这份报告才算收口。</span><span class="report-stamp" id="report-stamp" aria-hidden="true"></span></div>
+      <div class="stat-grid">
+        <div class="stat"><span class="stat-k">走过</span><span class="stat-v" id="stat-blocks">—</span></div>
+        <div class="stat"><span class="stat-k">站稳</span><span class="stat-v" id="stat-firm">—</span></div>
+        <div class="stat"><span class="stat-k">敲晃</span><span class="stat-v" id="stat-shaky">—</span></div>
+        <div class="stat"><span class="stat-k">小测</span><span class="stat-v" id="stat-quiz">—</span></div>
+        <div class="stat"><span class="stat-k">换讲法</span><span class="stat-v" id="stat-alt">—</span></div>
+        <div class="stat"><span class="stat-k">加深</span><span class="stat-v" id="stat-deepen">—</span></div>
+      </div>
+      <div class="report-ruler" aria-hidden="true"></div>
+      <p class="stat-foot" id="stat-foot"></p>
+      <div class="report-experiments hidden" id="experiment-list"></div>
+      <ol class="route-list" id="route-list"></ol>
+    </article>
+    <div class="actions">
+      <button class="btn primary" id="btn-again" type="button">再看一遍这题</button>
+      <button class="btn ghost" id="btn-copy" type="button">复制报告</button>
+      <button class="btn ghost" id="btn-download" type="button">下载 Markdown</button>
+      <button class="btn ghost" id="btn-new" type="button">换一题</button>
+    </div>
+  </section>
+
+  </div>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/SplitText.min.js"></script>
+<script type="module" src="js/main.js"></script>
+<script>
+/* 门厅入口契约：/index.html?q=… 预填问题 */
+(function(){
+  try {
+    const q = new URLSearchParams(location.search).get('q');
+    if (!q) return;
+    const el = document.getElementById('question');
+    if (el) el.value = q;
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

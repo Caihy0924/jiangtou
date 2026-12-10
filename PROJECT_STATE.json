@@ -1,0 +1,70 @@
+{
+  "name": "讲透",
+  "version": "0.9",
+  "visual": "v4 安静的一页 · 1240 版心",
+  "architecture": "zero-build ES modules",
+  "buildDate": "2026-12-10",
+  "entry": "index.html",
+  "build": "node build-single.js -> dist/jiangtou.html（零依赖单文件，全部内联）",
+  "deploy": "纯静态；index.html + styles/ + js/ + vendor/ 原样托管即可，见 DEPLOY.md",
+  "server": "serve.js",
+  "port": 8391,
+  "modules": [
+    "js/main.js",
+    "js/ui.js",
+    "js/shared.js",
+    "js/constants.js",
+    "js/data.js",
+    "js/prompts.js",
+    "js/api.js",
+    "js/sanitize.js",
+    "js/lab.js",
+    "js/resume.js",
+    "js/review-store.js",
+    "js/review.js",
+    "js/experiments.js",
+    "js/lesson.js",
+    "js/dynamic.js",
+    "js/report.js"
+  ],
+  "styles": ["styles/base.css", "styles/app.css"],
+  "tests": "node --test tests/sanitize.test.mjs tests/lab.test.mjs tests/resume.test.mjs tests/review.test.mjs",
+  "xpShell": {
+    "path": "xp-2026/desktop.html",
+    "port": 8781,
+    "appUrl": "http://127.0.0.1:8391/index.html"
+  },
+  "vendor": [
+    "vendor/gsap.min.js",
+    "vendor/SplitText.min.js",
+    "vendor/ScrollTrigger.min.js (archived, no longer loaded)"
+  ],
+  "modes": ["scripted", "dynamic"],
+  "builtInLessons": ["binary", "gacha", "prism", "pendulum"],
+  "experiments": [
+    "binary-line",
+    "gacha-sim",
+    "prism",
+    "pendulum",
+    "generated (sandbox HTML)"
+  ],
+  "storage": ["jiangtou_cfg", "jiangtou_flags", "jiangtou_forms", "jiangtou_lab", "jiangtou_resume", "jiangtou_review", "jiangtou_archive"],
+  "security": {
+    "keyLocation": "browser localStorage only",
+    "generatedExperiment": "sandbox iframe, allow-scripts only, opaque origin, CSP blocks network",
+    "maxGeneratedHtmlBytes": 64000
+  },
+  "knownIssues": [
+    "real-key regression not yet rerun for per-block generation and the readout bridge",
+    "weaker models may skip window.jiangtouReadout; a quiet 8s hint then nudges the user to write their own note, and the report may only carry the title",
+    "model compatibility beyond Claude is not fully tested",
+    "sandbox residual risks: CPU loop, self-navigation, WebRTC",
+    "CSS is base.css + app.css; do not add another override layer",
+    "lesson screen hides nav; hash change does not exit a lesson (pre-existing)"
+  ],
+  "nextSteps": [
+    "run the real-key test and confirm per-block experiments plus report readouts",
+    "test DeepSeek / Qwen / other OpenAI-compatible endpoints",
+    "consider postMessage readout auto-capture if weaker models skip the bridge"
+  ]
+}
