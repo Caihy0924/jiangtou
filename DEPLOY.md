@@ -4,7 +4,7 @@
 
 ## 一、静态托管（推荐，链接分享）
 
-需要上传的文件：`index.html`、`styles/`、`js/`、`vendor/`。`serve.js`、`dev/`、`tests/`、`legacy/`、`screenshots/`、`xp-2026/` 不必上传（传了也不影响，但注意不要上传带任何 Key 的截图）。
+需要上传的文件：`index.html`、`import.html`、`styles/`、`js/`、`vendor/`。`serve.js`、`dev/`、`tests/`、`legacy/`、`screenshots/`、`xp-2026/` 不必上传（传了也不影响，但注意不要上传带任何 Key 的截图）。`import.html` 是外部课件导入实验台，和 `index.html` 同目录即可。
 
 要求：
 
@@ -22,6 +22,8 @@
 本地预览：`node serve.js`，打开 `http://127.0.0.1:8391/index.html`。注意 `serve.js` 只监听 `127.0.0.1`，手机在同一 Wi-Fi 下访问不到；局域网预览请换用其他静态服务器或自行改监听地址。
 
 ## 二、单文件（发给朋友、离线打开）
+
+> 单文件只打包主应用 `dist/jiangtou.html`；外部课件导入实验台 `import.html` 需要多文件站点，不包含在单文件里。
 
 ```bash
 node build-single.js
