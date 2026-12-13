@@ -1,0 +1,180 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html,body{margin:0;height:100%;background:#141413;color:#faf9f5;font-family:Bahnschrift,"Microsoft YaHei",sans-serif}
+  .wrap{padding:12px 16px;box-sizing:border-box;height:100%;display:flex;flex-direction:column;gap:8px}
+  .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .k{font-size:10px;letter-spacing:.16em;color:rgba(250,249,245,.5)}
+  .score{font-size:12px;color:#d97757;font-variant-numeric:tabular-nums}
+  canvas{width:100%;height:238px;display:block}
+  .strip{position:relative;height:18px;border-top:1px solid rgba(250,249,245,.12);border-bottom:1px solid rgba(250,249,245,.12)}
+  .dot{position:absolute;top:5px;width:7px;height:7px;border-radius:50%;transform:translateX(-50%)}
+  .row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:11.5px;color:rgba(250,249,245,.75)}
+  input[type=range]{flex:1;min-width:120px;accent-color:#d97757}
+  button{background:none;border:1px solid rgba(250,249,245,.3);color:#faf9f5;padding:5px 9px;font-size:11px;cursor:pointer}
+  button:hover{border-color:#d97757}
+  .concl{margin:0;font-size:11.5px;line-height:1.55;color:rgba(250,249,245,.7)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span class="k">太阳系 · 七星连线</span><span class="score" id="score">对齐度 0.00</span></div>
+  <canvas id="cv"></canvas>
+  <div class="strip" id="strip"></div>
+  <div class="row">
+    <span id="tv">t = 0 年</span>
+    <input id="t" type="range" min="0" max="2000" step="0.05" value="0">
+    <button id="find" type="button">找七星连线</button>
+    <button id="play" type="button">播放</button>
+  </div>
+  <p class="concl" id="concl"></p>
+</div>
+<script>
+  var planets = [
+    { n: "水星", p: 0.24, c: "#b9b3a5", phase: 0.4 },
+    { n: "金星", p: 0.62, c: "#e0c07a", phase: 1.3 },
+    { n: "火星", p: 1.88, c: "#c25f3d", phase: 2.2 },
+    { n: "木星", p: 11.86, c: "#d9a066", phase: 3.1 },
+    { n: "土星", p: 29.46, c: "#d9c48a", phase: 4.2 },
+    { n: "天王星", p: 84.01, c: "#8fd3d0", phase: 5.3 },
+    { n: "海王星", p: 164.8, c: "#6f8fd6", phase: 0.9 }
+  ];
+  var cv = document.getElementById("cv");
+  var ctx = cv.getContext("2d");
+  var strip = document.getElementById("strip");
+  var slider = document.getElementById("t");
+  var tv = document.getElementById("tv");
+  var scoreEl = document.getElementById("score");
+  var concl = document.getElementById("concl");
+  var play = false, raf = null, reportTimer = null;
+
+  planets.forEach(function (pl) {
+    var d = document.createElement("span");
+    d.className = "dot";
+    d.style.background = pl.c;
+    strip.appendChild(d);
+    pl.el = d;
+  });
+
+  function resize() {
+    var r = cv.getBoundingClientRect();
+    cv.width = Math.round(r.width * devicePixelRatio);
+    cv.height = Math.round(r.height * devicePixelRatio);
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    draw();
+  }
+  window.addEventListener("resize", resize);
+
+  function angles(t) {
+    return planets.map(function (pl) {
+      var a = (2 * Math.PI * t / pl.p + pl.phase) % (2 * Math.PI);
+      return a < 0 ? a + 2 * Math.PI : a;
+    });
+  }
+  function scoreAt(t) {
+    var sx = 0, sy = 0;
+    angles(t).forEach(function (a) { sx += Math.cos(a); sy += Math.sin(a); });
+    return Math.sqrt(sx * sx + sy * sy) / planets.length;
+  }
+  function spanAt(t) {
+    var arr = angles(t).slice().sort(function (a, b) { return a - b; });
+    var gap = 0;
+    for (var i = 0; i < arr.length; i++) {
+      var next = i === arr.length - 1 ? arr[0] + Math.PI * 2 : arr[i + 1];
+      gap = Math.max(gap, next - arr[i]);
+    }
+    return 360 - gap * 180 / Math.PI;
+  }
+
+  function draw() {
+    var w = cv.clientWidth, h = cv.clientHeight;
+    if (w < 40 || h < 40) return;
+    ctx.clearRect(0, 0, w, h);
+    var cx = w / 2, cy = h / 2, base = Math.max(20, Math.min(w, h) / 2 - 14);
+    var t = Number(slider.value);
+    var ang = angles(t);
+    planets.forEach(function (pl, i) {
+      ctx.strokeStyle = "rgba(250,249,245,.10)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy, base * (0.32 + i * 0.11), 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    var g = ctx.createRadialGradient(cx, cy, 1, cx, cy, 16);
+    g.addColorStop(0, "rgba(217,119,87,.9)");
+    g.addColorStop(1, "rgba(217,119,87,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#d97757";
+    ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2); ctx.fill();
+    planets.forEach(function (pl, i) {
+      var r = base * (0.32 + i * 0.11);
+      var x = cx + Math.cos(ang[i]) * r;
+      var y = cy + Math.sin(ang[i]) * r;
+      ctx.fillStyle = pl.c;
+      ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(250,249,245,.55)";
+      ctx.font = "10px Bahnschrift, Microsoft YaHei, sans-serif";
+      ctx.fillText(pl.n, x + (i % 2 === 0 ? 6 : -30), y - 5 - (i % 3) * 8);
+    });
+  }
+
+  function render() {
+    var t = Number(slider.value);
+    var score = scoreAt(t);
+    var span = spanAt(t);
+    draw();
+    tv.textContent = "t = " + t.toFixed(1) + " 年";
+    scoreEl.textContent = "对齐度 " + score.toFixed(2);
+    planets.forEach(function (pl, i) {
+      var a = angles(t)[i];
+      pl.el.style.left = (a / (Math.PI * 2) * 100).toFixed(2) + "%";
+    });
+    if (score > 0.95) concl.textContent = "几乎排成一条线了——七颗行星的方位差不到十几度。";
+    else if (score > 0.8) concl.textContent = "已经很接近：七颗行星挤在同一边，但还没完全对齐。";
+    else concl.textContent = "还散着：七颗行星各有各的节奏，连线要等它们恰好走到同一方位。";
+    if (window.jiangtouReadout) {
+      clearTimeout(reportTimer);
+      reportTimer = setTimeout(function () {
+        window.jiangtouReadout({
+          label: "t = " + t.toFixed(1) + " 年",
+          summary: "对齐度 " + score.toFixed(2) + " · 夹角跨度 " + span.toFixed(0) + "°",
+          explain: concl.textContent
+        });
+      }, 180);
+    }
+  }
+
+  slider.addEventListener("input", render);
+  document.getElementById("find").addEventListener("click", function () {
+    var bestT = 0.5, best = -1;
+    for (var t = 0.5; t <= 2000; t += 0.5) {
+      var s = scoreAt(t);
+      if (s > best) { best = s; bestT = t; }
+    }
+    slider.value = bestT;
+    render();
+  });
+  document.getElementById("play").addEventListener("click", function () {
+    play = !play;
+    this.textContent = play ? "暂停" : "播放";
+    if (play && !raf) {
+      var last = performance.now();
+      raf = requestAnimationFrame(function step(now) {
+        var dt = (now - last) / 1000;
+        last = now;
+        if (!play) { raf = null; return; }
+        slider.value = (Number(slider.value) + dt * 8) % 2000;
+        render();
+        raf = requestAnimationFrame(step);
+      });
+    }
+  });
+
+  requestAnimationFrame(resize);
+  setTimeout(render, 500);
+</script>
+</body>
+</html>

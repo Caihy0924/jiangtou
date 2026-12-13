@@ -59,6 +59,16 @@ function snapshotExperiments(list) {
   }));
 }
 
+function snapshotDiagnosis(diag) {
+  if (!diag || typeof diag !== "object") return null;
+  const list = (arr) => (Array.isArray(arr) ? arr : []).map((x) => clean(x, 40)).filter(Boolean).slice(0, 6);
+  const topic = clean(diag.topic, 80);
+  const weak = list(diag.weak);
+  const firm = list(diag.firm);
+  if (!topic && !weak.length && !firm.length) return null;
+  return { topic: topic, weak: weak, firm: firm };
+}
+
 export function snapshotFromDyn(d, now) {
   if (!d || !d.current || !d.question) return null;
   const block = snapshotBlock(d.current);
@@ -95,6 +105,7 @@ export function snapshotFromDyn(d, now) {
       alts: clampInt(d.alts, 99),
       reexplained: !!d.reexplained,
       experiments: snapshotExperiments(d.experiments),
+      diagnosis: snapshotDiagnosis(d.diagnosis),
       genTried: genTried,
       genFails: genFails,
       genCount: clampInt(d.genCount, 99)
@@ -147,6 +158,7 @@ export function normalizeDynSnapshot(raw, now) {
       alts: clampInt(src.alts, 99),
       reexplained: !!src.reexplained,
       experiments: snapshotExperiments(src.experiments),
+      diagnosis: snapshotDiagnosis(src.diagnosis),
       genTried: genTried,
       genFails: genFails,
       genCount: clampInt(src.genCount, 99)

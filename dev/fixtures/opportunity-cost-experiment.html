@@ -1,0 +1,84 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html,body{margin:0;height:100%;background:#141413;color:#faf9f5;font-family:Bahnschrift,"Microsoft YaHei",sans-serif}
+  .wrap{padding:16px 18px;box-sizing:border-box;height:100%;display:flex;flex-direction:column;gap:10px}
+  .k{font-size:10px;letter-spacing:.18em;color:rgba(250,249,245,.5)}
+  .row{display:flex;align-items:center;gap:10px;font-size:12.5px;color:rgba(250,249,245,.8)}
+  input[type=range]{flex:1;accent-color:#d97757;height:2px}
+  output{min-width:70px;text-align:right;color:#d97757;font-weight:700}
+  .bars{display:grid;gap:8px;margin-top:2px}
+  .bar{display:grid;grid-template-columns:86px 1fr 86px;align-items:center;gap:8px;font-size:11.5px;color:rgba(250,249,245,.7)}
+  .track{height:14px;background:rgba(250,249,245,.07);position:relative;overflow:hidden}
+  .fill{position:absolute;inset:0 auto 0 0;width:0;background:#d97757;transition:width .18s ease}
+  .fill.cool{background:rgba(250,249,245,.35)}
+  .val{text-align:right;font-variant-numeric:tabular-nums;color:#faf9f5}
+  .readout{display:flex;justify-content:space-between;gap:10px;border-top:1px solid rgba(250,249,245,.12);border-bottom:1px solid rgba(250,249,245,.12);padding:8px 0;font-size:11.5px;color:rgba(250,249,245,.65)}
+  .readout b{color:#faf9f5;font-weight:700}
+  .concl{margin:0;font-size:12.5px;line-height:1.6;color:rgba(250,249,245,.8);border-left:2px solid #d97757;padding-left:9px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="k">机会成本 · OPPORTUNITY COST</div>
+  <div class="row">
+    <span>去上班的月薪</span>
+    <input id="salary" type="range" min="3000" max="15000" step="500" value="8000">
+    <output id="sv">8000 元</output>
+  </div>
+  <div class="bars">
+    <div class="bar"><span>会计利润</span><div class="track"><div class="fill cool" id="accBar"></div></div><span class="val">10000 元</span></div>
+    <div class="bar"><span>机会成本</span><div class="track"><div class="fill" id="oppBar"></div></div><span class="val" id="oppVal">8000 元</span></div>
+    <div class="bar"><span>经济利润</span><div class="track"><div class="fill" id="ecoBar"></div></div><span class="val" id="ecoVal">2000 元</span></div>
+  </div>
+  <div class="readout"><span>账面赚 <b>10000</b> 元</span><span>放弃的工资 <b id="rOpp">8000</b> 元</span><span>真实多赚 <b id="rEco">2000</b> 元</span></div>
+  <p class="concl" id="concl"></p>
+</div>
+<script>
+  var salary = document.getElementById('salary');
+  var sv = document.getElementById('sv');
+  var oppBar = document.getElementById('oppBar');
+  var ecoBar = document.getElementById('ecoBar');
+  var oppVal = document.getElementById('oppVal');
+  var ecoVal = document.getElementById('ecoVal');
+  var rOpp = document.getElementById('rOpp');
+  var rEco = document.getElementById('rEco');
+  var concl = document.getElementById('concl');
+  var MAX = 15000, SHOP = 10000;
+  function render() {
+    var s = Number(salary.value);
+    var eco = SHOP - s;
+    sv.textContent = s + ' 元';
+    oppVal.textContent = s + ' 元';
+    ecoVal.textContent = (eco >= 0 ? '+' : '') + eco + ' 元';
+    rOpp.textContent = s;
+    rEco.textContent = (eco >= 0 ? '+' : '') + eco;
+    oppBar.style.width = Math.round(s / MAX * 100) + '%';
+    ecoBar.style.width = Math.round(Math.abs(eco) / MAX * 100) + '%';
+    ecoBar.style.background = eco >= 0 ? '#d97757' : '#8a5ab5';
+    if (eco > 0) {
+      concl.textContent = '账本赚 ' + SHOP + ' 元，但上班本可以赚 ' + s + ' 元——真正多出来的只有 ' + eco + ' 元。';
+    } else if (eco === 0) {
+      concl.textContent = '账本赚 ' + SHOP + ' 元，正好等于上班的收入——开店并没有让你更划算。';
+    } else {
+      concl.textContent = '账本还赚 ' + SHOP + ' 元，可比上班少赚了 ' + Math.abs(eco) + ' 元——会计利润是正的，经济利润是负的。';
+    }
+  }
+  salary.addEventListener('input', render);
+  function report() {
+    try {
+      if (window.jiangtouReadout) window.jiangtouReadout({
+        label: '月薪 ' + salary.value + ' 元',
+        summary: '机会成本 ' + salary.value + ' 元 · 经济利润 ' + (SHOP - Number(salary.value)) + ' 元',
+        explain: '工资越高，机会成本越大，经济利润越小。'
+      });
+    } catch (e) {}
+  }
+  salary.addEventListener('input', function () { render(); setTimeout(report, 120); });
+  setTimeout(report, 350);
+  render();
+</script>
+</body>
+</html>

@@ -87,17 +87,22 @@ test('sanitizeGeneratedExperiment 限制体积、高度与标题', () => {
     height: 999,
     html: '```html\n<p>hi</p>\n```',
     form: '角色对话',
-    tags: ['经济', '取舍']
+    tags: ['经济', '取舍'],
+    goal: '<b>先拖动</b>滑块',
+    reading: '读数越大说明差距越大'
   });
   assert.equal(spec.type, 'generated');
   assert.equal(spec.params.html, '<p>hi</p>');
   assert.equal(spec.params.height, 480);
   assert.equal(spec.params.title.length, 80);
   assert.equal(spec.params.form, '角色对话');
+  assert.equal(spec.params.goal.includes('<'), false);
+  assert.equal(spec.params.reading, '读数越大说明差距越大');
   assert.deepEqual(spec.params.tags, ['经济', '取舍']);
   const dirty = sanitizeGeneratedExperiment({ html: '<p>x</p>', form: '<b>形式</b>', tags: ['<i>标签</i>'] });
   assert.equal(dirty.params.form.includes('<'), false);
   assert.equal(dirty.params.tags[0].includes('<'), false);
+  assert.equal(dirty.params.goal, '');
 });
 
 test('isNeededFalseValue 识别常见拒绝写法', () => {
@@ -155,6 +160,16 @@ test('wrapGeneratedHtml 注入高度上报（去内部滚动条）', () => {
   assert.match(out, /scrollHeight/);
 });
 
+test('wrapGeneratedHtml 注入健康上报（mounted / error / 帧循环）', () => {
+  const out = wrapGeneratedHtml('<p>x</p>');
+  assert.match(out, /type:"health"/);
+  assert.match(out, /unhandledrejection/);
+  assert.match(out, /requestAnimationFrame/);
+  assert.match(out, /mounted:true/);
+  assert.match(out, /type:"blank"/);
+  assert.match(out, /getImageData/);
+});
+
 test('formLabelFor 去掉与标题重复的形式词并去重', () => {
   assert.equal(formLabelFor('视角切换*张角滑块', '视角切换：空间直线 vs 天空张角'), '张角滑块');
   assert.equal(formLabelFor('视角切换', '视角切换：空间直线 vs 天空张角'), '');
@@ -197,7 +212,7 @@ test('sanitizeStep 归一化动作与评估', () => {
 test('sanitizeQuizQuestions 过滤坏题并限 4 道', () => {
   const qs = sanitizeQuizQuestions({
     questions: [
-      { type: 'choice', question: 'q1', options: ['a', 'b', 'c'], correct: 1 },
+      { type: 'choice', question: 'q1', point: '边界', options: ['a', 'b', 'c'], correct: 1 },
       { type: 'short', question: 'q2', rubric: ['点'] },
       { type: 'choice', question: 'bad', options: ['a'], correct: 5 },
       { question: 'no-type', options: ['a', 'b'], correct: 0 }
@@ -205,6 +220,7 @@ test('sanitizeQuizQuestions 过滤坏题并限 4 道', () => {
   });
   assert.equal(qs.length, 3);
   assert.equal(qs[0].type, 'choice');
+  assert.equal(qs[0].point, '边界');
   assert.equal(qs[1].type, 'short');
 });
 

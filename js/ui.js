@@ -11,14 +11,143 @@ import { formLabelFor } from './sanitize.js';
 import { clearResume, loadResume } from './resume.js';
 import { dueReview, postponeReview } from './review-store.js';
 import { leaveReview, startReview } from './review.js';
+import { formatStats, loadStats, resetStats } from './exp-stats.js';
+import { leaveDiagnosis, startDiagnosis } from './diagnosis.js';
+import { startMaterial } from './material.js';
+import { leaveTeachback, openTeachback } from './teachback.js';
 
 /* ============================================================
    五、事件绑定
    ============================================================ */
 
+let askMode = "teach";
+let askDynamicToken = 0;
+const modeBtns = [...document.querySelectorAll(".mode-btn")];
+const modeGroup = $(".ask-modes");
+const modeThumb = $(".ask-modes-thumb");
+
+function positionModeThumb() {
+  if (!modeGroup || !modeThumb) return;
+  const active = modeBtns.find((b) => b.classList.contains("is-on"));
+  if (!active) return;
+  const gr = modeGroup.getBoundingClientRect();
+  const ar = active.getBoundingClientRect();
+  modeThumb.style.width = Math.max(0, ar.width - 2) + "px";
+  modeThumb.style.transform = "translateX(" + Math.max(0, ar.left - gr.left - 1) + "px)";
+  modeGroup.classList.add("is-ready");
+}
+
+function renderAskDynamic(mode) {
+  const box = $("#ask-dynamic");
+  const samples = $("#ask-samples");
+  const q = $("#question");
+  if (samples) samples.classList.toggle("is-off", mode !== "teach");
+  if (q) q.classList.toggle("mode-material", mode === "material");
+  if (!box) return;
+  box.classList.add("is-out");
+  const token = ++askDynamicToken;
+  window.setTimeout(() => {
+    if (token !== askDynamicToken) return;
+    box.textContent = "";
+    if (mode === "diag") {
+      box.appendChild(el("p", "ask-dyn-note", "5–7 道诊断题 · 按漏洞排课。试试："));
+      const chips = el("div", "mode-chips");
+      ["树状数组", "二分边界", "DP 状态设计"].forEach((t) => {
+        const b = el("button", "mode-chip", t);
+        b.type = "button";
+        b.addEventListener("click", () => {
+          const qq = $("#question");
+          qq.value = t;
+          qq.focus();
+        });
+        chips.appendChild(b);
+      });
+      box.appendChild(chips);
+    } else if (mode === "material") {
+      box.appendChild(el("p", "ask-dyn-note", "材料只会发给你配置的模型；超过 12000 字会截断。"));
+      const count = el("p", "ask-dyn-count", "已粘贴 " + (q ? q.value.trim().length : 0) + " 字");
+      count.id = "mat-count";
+      box.appendChild(count);
+    } else if (mode === "teachback") {
+      box.appendChild(el("p", "ask-dyn-note", "① 写一段复述 → ② 检查缺口 → ③ 按缺口开讲"));
+    }
+    box.classList.remove("is-out");
+  }, 130);
+}
+
+function setAskMode(mode) {
+  askMode = ["diag", "material", "teachback"].includes(mode) ? mode : "teach";
+  modeBtns.forEach((b) => {
+    const on = b.dataset.mode === askMode;
+    b.classList.toggle("is-on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  positionModeThumb();
+  const band = $("#ask-band-name");
+  if (band) band.textContent = { teach: "输入", diag: "诊断", material: "材料", teachback: "复述" }[askMode];
+  const bandNote = $("#ask-band-note");
+  if (bandNote) {
+    bandNote.textContent = {
+      teach: "丢一个问题，或直接从档案开始",
+      diag: "先查漏，再排课",
+      material: "手里有材料，就让它拆开讲",
+      teachback: "你来讲，它来挑刺"
+    }[askMode];
+  }
+  const q = $("#question");
+  const hint = $(".ask-hint");
+  const label = $(".ask-go-label");
+  if (q) {
+    q.placeholder = askMode === "diag"
+      ? "输入要诊断的主题，比如：树状数组"
+      : askMode === "material"
+        ? "把讲义、笔记或一段文章粘进来……"
+        : askMode === "teachback"
+          ? "你想讲哪个主题？比如：二分答案为什么对"
+          : "把问题，或一个你想验证的结论丢进来……";
+  }
+  if (hint) {
+    hint.textContent = {
+      teach: "内置档案不用接口；自由模式需要先在「设定」里接入模型。",
+      diag: "先出一组诊断题，找出漏洞再按漏洞开讲。",
+      material: "材料会发给你配置的模型（最多前 12KB）。",
+      teachback: "下一页用自己的话讲一遍，AI 只挑刺、不讲课。"
+    }[askMode];
+  }
+  if (label) {
+    label.textContent = { teach: "开始拆解", diag: "开始诊断", material: "开始拆解材料", teachback: "开始讲" }[askMode];
+  }
+  renderAskDynamic(askMode);
+}
+
+modeBtns.forEach((b) => b.addEventListener("click", () => setAskMode(b.dataset.mode)));
+
+const questionBox = $("#question");
+if (questionBox) {
+  questionBox.addEventListener("input", () => {
+    if (askMode !== "material") return;
+    const c = $("#mat-count");
+    if (c) c.textContent = "已粘贴 " + questionBox.value.trim().length + " 字";
+  });
+}
+window.addEventListener("resize", positionModeThumb);
+window.addEventListener("load", positionModeThumb);
+positionModeThumb();
+
 $("#ask-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  startWithQuestion($("#question").value);
+  const q = $("#question").value;
+  if (askMode === "diag") startDiagnosis(q);
+  else if (askMode === "material") startMaterial(q);
+  else if (askMode === "teachback") openTeachback(q);
+  else startWithQuestion(q);
+});
+
+$("#btn-diag-exit").addEventListener("click", leaveDiagnosis);
+$("#btn-tb-exit").addEventListener("click", leaveTeachback);
+$("#btn-quiz-timed").addEventListener("click", () => {
+  if (state.quiz) return;
+  startQuiz({ timed: 8 });
 });
 
 document.querySelectorAll(".sample-q").forEach((btn) => {
@@ -456,6 +585,36 @@ window.addEventListener("jiangtou:refresh-home", () => {
 
 refreshReviewStrip();
 
+/* ================= 实验健康指标（设置页） ================= */
+
+function refreshExpStats() {
+  const line = $("#exp-stats-line");
+  const reset = $("#exp-stats-reset");
+  if (!line) return;
+  const s = loadStats();
+  const has = s.cases > 0 || s.recipes > 0;
+  if (!has) {
+    line.textContent = "本机实验统计：还没有生成过实验。";
+  } else {
+    const f = formatStats(s);
+    line.textContent = "本机实验统计（只存本机）：生成 " + s.cases + " 次 · 挂载 " + f.mountedRate +
+      "% · 读数 " + f.readoutRate + "% · 自动重载 " + s.reloads + " · 自动重做 " + s.regens +
+      " · 失败 " + s.failed +
+      (s.recipes > 0 ? " ｜ 配方 " + s.recipes + " 次 · 读数 " + f.recipeReadoutRate + "%" : "");
+  }
+  if (reset) reset.classList.toggle("hidden", !has);
+}
+
+const statsResetBtn = $("#exp-stats-reset");
+if (statsResetBtn) {
+  statsResetBtn.addEventListener("click", () => {
+    resetStats();
+    refreshExpStats();
+  });
+}
+
+refreshExpStats();
+
 /* ================= 页面路由 ================= */
 
 window.addEventListener("hashchange", () => {
@@ -463,6 +622,7 @@ window.addEventListener("hashchange", () => {
   refreshLabBand();
   refreshResumeStrip();
   refreshReviewStrip();
+  refreshExpStats();
 });
 
 goPage(pageFromHash(), true);

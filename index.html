@@ -74,17 +74,25 @@
 
         <section class="band start-band">
           <div class="band-head">
-            <span class="band-name">输入</span>
+            <span class="band-name" id="ask-band-name">输入</span>
             <span class="band-line"></span>
-            <span class="band-note">丢一个问题，或直接从档案开始</span>
+            <span class="band-note" id="ask-band-note">丢一个问题，或直接从档案开始</span>
           </div>
           <form id="ask-form" class="ask">
             <textarea id="question" rows="2" placeholder="把问题，或一个你想验证的结论丢进来……"></textarea>
             <div class="ask-row">
+              <span class="ask-modes" role="group" aria-label="学习模式">
+                <span class="ask-modes-thumb" aria-hidden="true"></span>
+                <button class="mode-btn is-on" data-mode="teach" type="button" aria-pressed="true">直接讲</button>
+                <button class="mode-btn" data-mode="diag" type="button" aria-pressed="false">先诊断</button>
+                <button class="mode-btn" data-mode="material" type="button" aria-pressed="false">材料导入</button>
+                <button class="mode-btn" data-mode="teachback" type="button" aria-pressed="false">我来讲</button>
+              </span>
               <span class="ask-hint">内置档案不用接口；自由模式需要先在「设定」里接入模型。</span>
-              <button class="ask-go" type="submit">开始拆解 <span aria-hidden="true">→</span></button>
+              <button class="ask-go" type="submit"><span class="ask-go-label">开始拆解</span> <span class="ask-go-arrow" aria-hidden="true">→</span></button>
             </div>
           </form>
+          <div class="ask-dynamic" id="ask-dynamic" aria-live="polite"></div>
           <p id="start-note"></p>
           <div class="review-strip hidden" id="review-strip">
             <span class="review-strip-tag">该复习了</span>
@@ -98,7 +106,7 @@
             <button class="btn resume-go" id="btn-resume" type="button">继续这节课</button>
             <button class="linkbtn" id="btn-resume-drop" type="button">不要了</button>
           </div>
-          <div class="ask-samples">
+          <div class="ask-samples" id="ask-samples">
             <span class="ask-samples-label">不知道从哪问起？试试：</span>
             <button class="sample-q" type="button">二分查找为什么能锁定唯一答案？</button>
             <button class="sample-q" type="button">保底机制真的改变了单抽概率吗？</button>
@@ -177,6 +185,10 @@
           <div class="lab-forms-row">
             <p class="lab-forms" id="lab-forms"></p>
             <button class="linkbtn hidden" id="lab-clear-forms" type="button">清空形式记忆</button>
+          </div>
+          <div class="lab-import-row">
+            <a class="btn ghost" href="import.html">导入外部互动课件 →</a>
+            <span class="note">把 OpenMAIC 等工具导出的单文件 HTML 放进沙箱，再套上先猜 / 观察 / 解释。</span>
           </div>
         </section>
       </section>
@@ -376,6 +388,8 @@
           <p class="note" id="api-status"></p>
           <p class="note api-note">Key 只保存在本机浏览器（localStorage）；请求从浏览器直接发往你填写的接口，不经过任何中间服务器。费用按你的接口账户计费；单次讲透最多 300K token。还没有 Key？<a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">去 Anthropic 控制台申请 ↗</a>；兼容接口请到对应服务商申请。</p>
           <p class="note api-note">自由模式遇到没有内置实验的主题时，会再调用一次模型，现场生成一个互动实验；它在隔离沙箱里运行，读不到这里的 Key，也不能联网。这次调用计入 token。</p>
+          <p class="note api-note" id="exp-stats-line">本机实验统计：还没有生成过实验。</p>
+          <button class="linkbtn hidden" id="exp-stats-reset" type="button">清空实验统计</button>
           <div class="modal-actions">
             <button id="api-test" class="btn ghost" type="button">测试连接</button>
             <button id="api-save" class="btn primary" type="button">保存接口</button>
@@ -481,6 +495,38 @@
     </div>
   </section>
 
+  <!-- ============ 诊断 ============ -->
+  <section id="screen-diagnosis" class="screen hidden">
+    <div class="review-shell">
+      <header class="review-head">
+        <span class="review-k">诊断</span>
+        <h2 id="diag-title">先查漏，再开讲</h2>
+        <p class="note" id="diag-sub">几道题过一遍，找出真正糊的点，再按漏洞排课。</p>
+      </header>
+      <article class="block review-card">
+        <div id="diag-body" aria-live="polite"></div>
+        <div class="actions" id="diag-actions"></div>
+      </article>
+      <p class="note review-exit"><button class="linkbtn" id="btn-diag-exit" type="button">← 先不诊断，回首页</button></p>
+    </div>
+  </section>
+
+  <!-- ============ 你讲我听 ============ -->
+  <section id="screen-teachback" class="screen hidden">
+    <div class="review-shell">
+      <header class="review-head">
+        <span class="review-k">你讲我听</span>
+        <h2 id="tb-title">用你自己的话，讲给我听</h2>
+        <p class="note" id="tb-sub">用完全不懂的人也能听懂的话讲一遍；卡住、绕开、没说清楚的地方，就是缺口。</p>
+      </header>
+      <article class="block review-card">
+        <div id="tb-body" aria-live="polite"></div>
+        <div class="actions" id="tb-actions"></div>
+      </article>
+      <p class="note review-exit"><button class="linkbtn" id="btn-tb-exit" type="button">← 回首页</button></p>
+    </div>
+  </section>
+
   <!-- ============ 复习 ============ -->
   <section id="screen-review" class="screen hidden">
     <div class="review-shell">
@@ -517,6 +563,7 @@
       <p class="note" id="quiz-prompt">用几道题把整条路抽查一遍：至少一道考你晃过的点，一道找错误说法，一道换情境应用。</p>
       <div class="actions">
         <button class="btn primary" id="btn-quiz" type="button">出 3 道小测</button>
+        <button class="btn ghost" id="btn-quiz-timed" type="button">限时 8 分钟</button>
       </div>
       <div id="quiz-body" class="quiz-body hidden"></div>
       <div id="quiz-result" class="quiz-result hidden"></div>
@@ -533,6 +580,7 @@
     <article class="block report">
       <h3>报告概览</h3>
       <div class="report-verdict" id="report-verdict"><span id="report-verdict-text">还没做收口小测——做完小测，这份报告才算收口。</span><span class="report-stamp" id="report-stamp" aria-hidden="true"></span></div>
+      <div class="report-compare hidden" id="report-compare"></div>
       <div class="stat-grid">
         <div class="stat"><span class="stat-k">走过</span><span class="stat-v" id="stat-blocks">—</span></div>
         <div class="stat"><span class="stat-k">站稳</span><span class="stat-v" id="stat-firm">—</span></div>

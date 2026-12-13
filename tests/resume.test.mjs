@@ -50,6 +50,15 @@ test('snapshotFromDyn → normalizeDynSnapshot 往返保留课堂内容', () => 
   assert.equal(back.dyn.genTried['b:先看光'], true);
 });
 
+test('诊断结果随续课快照保留', () => {
+  const d = makeDyn();
+  d.diagnosis = { topic: '概率', weak: ['条件概率', '独立'], firm: ['样本空间'] };
+  const back = normalizeDynSnapshot(snapshotFromDyn(d, NOW), NOW);
+  assert.equal(back.dyn.diagnosis.topic, '概率');
+  assert.deepEqual(back.dyn.diagnosis.weak, ['条件概率', '独立']);
+  assert.deepEqual(back.dyn.diagnosis.firm, ['样本空间']);
+});
+
 test('normalizeDynSnapshot 丢弃过期、版本不符与坏块', () => {
   const snap = snapshotFromDyn(makeDyn(), NOW);
   assert.equal(normalizeDynSnapshot({ ...snap, v: 2 }, NOW), null);
@@ -68,6 +77,22 @@ test('generated 实验在续课时被保留', () => {
   const back = normalizeDynSnapshot(snapshotFromDyn(dyn, NOW), NOW);
   assert.equal(back.dyn.current.interactive.type, 'generated');
   assert.match(back.dyn.current.interactive.params.html, /<p>x<\/p>/);
+});
+
+test('recipe 实验在续课时被保留', () => {
+  const dyn = makeDyn();
+  dyn.current.interactive = {
+    type: 'recipe',
+    params: {
+      kind: 'slider-bars', title: '工资与机会成本', form: '滑杆＋条形',
+      slider: { label: '月薪', min: 0, max: 10000, step: 500, value: 5000, unit: '元' },
+      bars: [{ label: 'A', base: 0, per: 1 }, { label: 'B', base: 10000, per: -1 }],
+      conclusion: ''
+    }
+  };
+  const back = normalizeDynSnapshot(snapshotFromDyn(dyn, NOW), NOW);
+  assert.equal(back.dyn.current.interactive.type, 'recipe');
+  assert.equal(back.dyn.current.interactive.params.kind, 'slider-bars');
 });
 
 test('刷新时生成中的块不记为已尝试，失败过的保留', () => {

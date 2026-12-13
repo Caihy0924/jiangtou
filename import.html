@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>实验台 · 导入外部课件 · 讲透</title>
+<link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3' y='3' width='26' height='26' rx='5' fill='%23141413'/><text x='16' y='23' font-family='Georgia,serif' font-size='17' text-anchor='middle' fill='%23d97757'>透</text></svg>">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/app.css">
+<style>
+  .import-page{max-width:920px;margin:0 auto;padding:48px 0 90px}
+  .import-back{display:inline-block;font-family:var(--font-tech);font-size:12px;letter-spacing:.06em;color:var(--muted);text-decoration:none;margin-bottom:26px}
+  .import-back:hover{color:var(--accent-deep)}
+  .import-k{font-family:var(--font-tech);font-size:12px;letter-spacing:.2em;color:var(--clay-deep)}
+  .import-page h1{font-family:var(--font-display);font-weight:600;font-size:clamp(30px,4vw,48px);line-height:1.15;letter-spacing:-.01em;margin:12px 0 14px}
+  .import-sub{font-size:15px;line-height:1.85;color:var(--muted);max-width:66ch;margin:0 0 28px}
+  .import-source{border-top:2px solid var(--ink);padding-top:18px}
+  .import-file-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px}
+  .import-file-label{display:inline-flex;align-items:center;cursor:pointer}
+  .import-file-label input{display:none}
+  .import-file-name{font-family:var(--font-tech);font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+  .import-source textarea{width:100%;min-height:150px;border:1px solid var(--line-ink);background:var(--surface);color:var(--ink);font:12.5px/1.7 ui-monospace,Consolas,"Courier New",monospace;padding:12px;border-radius:0;resize:vertical}
+  .import-source textarea:focus{outline:none;border-color:var(--accent)}
+  .import-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px}
+  .import-note{margin:10px 0 0;font-size:13px;line-height:1.6;color:var(--accent-deep);min-height:1.4em}
+  #import-stage{margin-top:34px;border-top:1px solid var(--line);padding-top:20px}
+  .import-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:12px}
+  .import-badge{font-family:var(--font-tech);font-size:11px;letter-spacing:.12em;color:var(--accent-deep)}
+  .import-card-head h2{font-family:var(--font-display);font-weight:600;font-size:24px;line-height:1.3;margin:6px 0 0}
+  .import-gate{margin:10px 0 14px}
+  .import-frame-wrap{border:1px solid var(--line-ink);background:#141413;margin:0 0 10px}
+  .import-frame-wrap iframe{display:block;width:100%;height:420px;border:0;background:#141413}
+  .import-readout{margin:0 0 10px;font-family:var(--font-tech);font-size:12.5px;line-height:1.7;color:var(--accent-deep);overflow-wrap:anywhere}
+  .import-explain{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+  .import-explain label{display:block;font-size:13px;color:var(--ink-2);line-height:1.6}
+  .import-explain textarea{display:block;width:100%;margin-top:6px;border:1px solid var(--line-ink);background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;line-height:1.65;padding:9px 11px;border-radius:0;resize:vertical}
+  .import-explain textarea:focus{outline:none;border-color:var(--accent)}
+  .import-explain button{margin-top:10px}
+  .import-save-note{margin-left:10px;font-size:12.5px;color:var(--accent-deep)}
+  .import-report{margin-top:34px;border-top:2px solid var(--ink);padding-top:18px}
+  .import-report h2{font-family:var(--font-display);font-weight:600;font-size:26px;margin:0 0 14px}
+  .import-record-line{display:grid;grid-template-columns:86px 1fr;gap:12px;margin:0 0 10px;font-size:14px;line-height:1.7}
+  .import-record-line span{font-family:var(--font-tech);font-size:11px;letter-spacing:.1em;color:var(--accent-deep);padding-top:3px}
+  .import-record-line strong{font-weight:400;color:var(--ink);overflow-wrap:anywhere}
+  .import-record-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  @media (max-width:640px){
+    .import-page{padding-top:32px}
+    .import-record-line{grid-template-columns:1fr;gap:2px}
+    .import-frame-wrap iframe{height:360px}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <section class="import-page">
+    <a class="import-back" href="index.html">← 回首页</a>
+    <span class="import-k">实验台 · 导入</span>
+    <h1>把外部课件，变成一次有证据的实验。</h1>
+    <p class="import-sub">把 OpenMAIC 等工具导出的单文件 HTML 放进来：先在沙箱里运行，再让你先猜、观察、写解释，最后得到一张三段记录。文件只在本页处理，不读取 Key，也不会上传。</p>
+
+    <div class="import-source">
+      <div class="import-file-row">
+        <label class="btn primary import-file-label">选择 HTML 文件
+          <input id="import-file" type="file" accept=".html,.htm,text/html">
+        </label>
+        <span id="import-file-name" class="import-file-name">没有选择文件</span>
+      </div>
+      <textarea id="import-paste" rows="6" spellcheck="false" placeholder="也可以直接粘贴单文件 HTML（不超过 3 MB）……"></textarea>
+      <div class="import-actions">
+        <button class="btn primary" id="btn-import" type="button">载入课件</button>
+        <span class="note">单文件 HTML；外部网络请求会被 CSP 拦住。</span>
+      </div>
+      <p id="import-note" class="import-note" role="status"></p>
+    </div>
+
+    <div id="import-stage" class="hidden">
+      <div class="import-card-head">
+        <div>
+          <span class="import-badge">外部课件 · 沙箱运行</span>
+          <h2 id="import-title">外部互动课件</h2>
+        </div>
+        <button class="linkbtn" id="btn-import-reset" type="button">换一个</button>
+      </div>
+      <div id="import-gate" class="import-gate"></div>
+      <div id="import-frame-wrap" class="import-frame-wrap hidden">
+        <iframe id="import-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="外部互动课件"></iframe>
+      </div>
+      <p id="import-readout" class="import-readout hidden"></p>
+      <div id="import-explain" class="import-explain hidden">
+        <label for="import-explain-text">用一句话记下：你改了什么，看到了什么？</label>
+        <textarea id="import-explain-text" rows="2" placeholder="比如：把温度调高之后，反应从……变成了……"></textarea>
+        <button class="btn primary" id="btn-import-record" type="button">生成记录</button>
+        <span id="import-save-note" class="import-save-note" hidden></span>
+      </div>
+    </div>
+
+    <div id="import-report" class="import-report hidden">
+      <h2>这次实验的记录</h2>
+      <p class="import-record-line"><span>你猜</span><strong id="record-prediction"></strong></p>
+      <p class="import-record-line"><span>看到</span><strong id="record-readout"></strong></p>
+      <p class="import-record-line"><span>你的解释</span><strong id="record-explain"></strong></p>
+      <div class="import-record-actions">
+        <button class="btn" id="btn-import-copy" type="button">复制记录</button>
+        <button class="btn" id="btn-import-download" type="button">下载 Markdown</button>
+      </div>
+    </div>
+  </section>
+</div>
+<script type="module" src="js/import.js"></script>
+</body>
+</html>

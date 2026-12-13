@@ -81,6 +81,7 @@ export function newDynState(question) {
     genFails: {},        // 每块连续失败次数（>=2 自动跳过）
     genCount: 0,         // 本次会话已尝试生成的实验数
     usedForms: loadRecentForms(), // 最近用过的实验形式（跨会话），生成时避开
+    diagnosis: null, // {topic, weak[], firm[]}：由诊断模式带进来
     busy: false,
     active: true
   };
@@ -294,6 +295,7 @@ export function resumeDyn() {
   d.genTried = src.genTried;
   d.genFails = src.genFails;
   d.genCount = src.genCount;
+  d.diagnosis = src.diagnosis || null;
 
   state.mode = "dynamic";
   state.dyn = d;
@@ -319,8 +321,19 @@ export function resumeDyn() {
   return true;
 }
 
+/* 生成实验连续失败后的自动重做（由 experiments.js 的健康监工触发） */
+document.addEventListener("jiangtou:regen", (event) => {
+  const block = event && event.detail && event.detail.block;
+  const d = state.dyn;
+  if (!block || !d || !d.active || state.mode !== "dynamic") return;
+  if (d.current !== block) return;
+  maybeGenerateExperiment(d.question, block);
+});
+
 export async function startDynamic(question) {  state.mode = "dynamic";
   state.dyn = newDynState(question);
+  state.dyn.diagnosis = state.lastDiagnosis || null;
+  state.lastDiagnosis = null;
   const d = state.dyn;
 
   const thread = $("#thread");
@@ -616,6 +629,7 @@ export function buildStepPayload(intent, answer, selfText) {
       experiments: (d.experiments || []).map((e) => ({
         block: e.blockTitle || "",
         title: e.title || "",
+        prediction: e.prediction || null,
         readout: e.readout ? { label: e.readout.label, summary: e.readout.summary } : null,
         note: e.explain || null
       })).slice(0, 6),
@@ -838,9 +852,12 @@ export function showDynEnd(conclusion, finalNote) {
       blockTitle: e.blockTitle || "",
       title: e.title || "互动实验",
       form: e.form || "",
+      prediction: e.prediction || "",
       summary: (e.readout && e.readout.summary) || "",
-      explain: (e.readout && e.readout.explain) || e.explain || ""
+      experimentNote: (e.readout && e.readout.explain) || "",
+      explain: e.explain || ""
     })),
+    diagnosis: d.diagnosis || null,
     route: d.history.map((h) => ({
       title: h.title,
       verdict: h.verdict,

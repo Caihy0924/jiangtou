@@ -1,0 +1,40 @@
+{
+  "fixtures": [
+    {
+      "id": "cost",
+      "label": "机会成本",
+      "file": "opportunity-cost-experiment.html",
+      "meta": {
+        "needed": true,
+        "title": "机会成本：账本 vs 真实",
+        "height": 360,
+        "form": "滑块＋条形",
+        "tags": ["经济", "成本"],
+        "goal": "拖动「去上班的月薪」，看机会成本和经济利润怎么变。",
+        "reading": "经济利润 = 账面利润 − 机会成本；小于 0 说明还不如去上班。",
+        "predict": {
+          "question": "把月薪调高，经济利润会…",
+          "options": ["变高", "变低", "不变"]
+        }
+      }
+    },
+    {
+      "id": "solar",
+      "label": "太阳系",
+      "file": "solar-experiment.html",
+      "meta": {
+        "needed": true,
+        "title": "七星连线：轨道动画",
+        "height": 360,
+        "form": "轨道动画 + 角度带",
+        "tags": ["天文", "周期"],
+        "goal": "先把时间滑块拖到 600 年，再点「找七星连线」，看七颗行星会不会挤到一起。",
+        "reading": "对齐度越接近 1、夹角跨度越小，说明它们在天空里越挤成一条线；t 是发生时的年份。",
+        "predict": {
+          "question": "把时间拖到 600 年，七星会…",
+          "options": ["连成一条线", "散得更开", "没什么变化"]
+        }
+      }
+    }
+  ]
+}

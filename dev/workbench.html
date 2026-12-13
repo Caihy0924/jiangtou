@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>实验工坊 · 讲透 dev</title>
+<link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3' y='3' width='26' height='26' rx='5' fill='%23141413'/><text x='16' y='23' font-family='Georgia,serif' font-size='17' text-anchor='middle' fill='%23d97757'>工</text></svg>">
+<link rel="stylesheet" href="../styles/base.css">
+<link rel="stylesheet" href="../styles/app.css">
+<style>
+  .wb{max-width:960px;margin:0 auto;padding:40px 0 80px}
+  .wb-k{font-family:var(--font-tech);font-size:12px;letter-spacing:.2em;color:var(--clay-deep)}
+  .wb h1{font-family:var(--font-display);font-weight:600;font-size:clamp(28px,3.4vw,40px);line-height:1.2;letter-spacing:-.01em;margin:10px 0 12px}
+  .wb .sub{font-size:15px;line-height:1.8;color:var(--muted);margin:0 0 20px;max-width:70ch}
+  .wb textarea{width:100%;min-height:220px;font:12.5px/1.7 ui-monospace,Consolas,"Courier New",monospace;background:var(--surface);border:1px solid var(--line-ink);padding:12px;border-radius:0;resize:vertical;color:var(--ink)}
+  .wb textarea:focus{outline:none;border-color:var(--accent)}
+  .wb .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+  .wb .row .btn{font-size:13.5px;padding:9px 16px}
+  .wb .hint{font-size:13px;color:var(--muted)}
+  .wb pre{background:var(--surface-2);border-left:2px solid var(--clay);padding:12px 14px;font:12.5px/1.7 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-word;margin:16px 0 0;color:var(--ink-2)}
+  .wb-stats{margin:10px 0 0;font-family:var(--font-tech);font-size:12px;line-height:1.8;color:var(--muted)}
+  #render-box{margin-top:22px}
+</style>
+</head>
+<body>
+<div class="shell">
+  <section class="wb">
+    <span class="wb-k">DEV · 实验工坊</span>
+    <h1>实验工坊。</h1>
+    <p class="sub">粘贴模型返回的原文（一行 JSON 元信息 + <code>---HTML---</code>，或者直接一段 HTML），走与正式页面完全相同的
+      解析、清洗、沙箱与读数桥。它只验证「拿到的返回能不能被正确渲染」，不调用任何接口——不要在这里粘贴 Key。</p>
+
+    <textarea id="raw" spellcheck="false" placeholder='{"needed":true,"title":"…","height":360,"form":"…","tags":["…"]}
+---HTML---
+<!doctype html>…
+---END---'></textarea>
+
+    <div class="row">
+      <button class="btn primary" id="btn-render" type="button">解析并渲染</button>
+      <button class="btn" id="btn-cost" type="button">载入：机会成本</button>
+      <button class="btn" id="btn-solar" type="button">载入：太阳系</button>
+      <button class="btn" id="btn-recipe" type="button">载入：配方</button>
+      <button class="btn" id="btn-sim" type="button">载入：实时模拟</button>
+      <button class="btn" id="btn-music" type="button">载入：旋律</button>
+      <button class="btn" id="btn-chem" type="button">载入：反应</button>
+      <button class="btn" id="btn-diagram" type="button">载入：图示</button>
+      <button class="btn" id="btn-trace" type="button">载入：算法</button>
+      <button class="btn" id="btn-blank" type="button">载入：空白画布</button>
+      <button class="btn" id="btn-bad" type="button">载入：坏返回</button>
+      <span class="hint">内容只在本页处理，不会上传。</span>
+    </div>
+    <p class="wb-stats" id="wb-stats"></p>
+
+    <pre id="report" hidden aria-live="polite"></pre>
+    <div id="render-box"></div>
+  </section>
+</div>
+<script type="module" src="workbench.js"></script>
+</body>
+</html>

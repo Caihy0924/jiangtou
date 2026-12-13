@@ -13,7 +13,7 @@
 
 export const $ = (s) => document.querySelector(s);
 
-export const SCREEN_IDS = ["start", "loading", "lesson", "review", "end"];
+export const SCREEN_IDS = ["start", "loading", "lesson", "review", "diagnosis", "teachback", "end"];
 export let wipeToken = 0;
 
 export function show(id) {
@@ -126,7 +126,10 @@ export const state = {
   endFuzzy: [],      // 收口页已展示的敲晃项（供小测追加）
   experiment: null,  // 受控互动实验的读数（预测/实际/错刀/解释）
   archiveEntry: null, // 本次写入复习档案的条目
-  review: null       // 复习队列会话
+  review: null,      // 复习队列会话
+  diagnosis: null,   // 诊断模式会话
+  lastDiagnosis: null, // 最近一次诊断结果，带进动态课报告做前后对比
+  teachback: null    // 你讲我听会话
 };
 
 export function loadApiConfig() {
@@ -436,18 +439,18 @@ export function clearRecentForms() {
   try { localStorage.removeItem(FORMS_KEY); } catch (e) {}
 }
 
-export function upsertExperiment(blockKey, patch) {
+export function upsertExperiment(blockKey, patch, options) {
   const d = state.dyn;
   if (!d) return null;
   const key = String(blockKey || "experiment");
   if (!Array.isArray(d.experiments)) d.experiments = [];
   let entry = d.experiments.find((e) => e.key === key);
   if (!entry) {
-    entry = { key: key, blockTitle: "", title: "互动实验", readout: null, explain: "" };
+    entry = { key: key, blockTitle: "", title: "互动实验", prediction: "", readout: null, explain: "" };
     d.experiments.push(entry);
   }
   if (patch) Object.assign(entry, patch);
-  if (state.mode === "dynamic" && d.active) saveResume(d);
+  if ((!options || options.persist !== false) && state.mode === "dynamic" && d.active) saveResume(d);
   return entry;
 }
 

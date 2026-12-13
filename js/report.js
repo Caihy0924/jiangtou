@@ -4,6 +4,43 @@ import { callModelJSON, quizSystem } from './api.js';
 import { GRADER_SYSTEM } from './prompts.js';
 import { sanitizeQuizQuestions, formLabelFor } from './sanitize.js';
 
+function observedPrefix(e) {
+  return /音乐|旋律|音阶|声音|听觉/.test(String((e && (e.form || "")) + " " + (e && e.title))) ? "听到：" : "看到：";
+}
+
+function renderCompare(report) {
+  const box = document.getElementById("report-compare");
+  if (!box) return;
+  box.textContent = "";
+  const diag = report.diagnosis;
+  const weak = diag && Array.isArray(diag.weak) ? diag.weak.filter(Boolean) : [];
+  const firm = diag && Array.isArray(diag.firm) ? diag.firm.filter(Boolean) : [];
+  if (!diag || (!weak.length && !firm.length)) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+
+  const before = el("div", "compare-col");
+  before.appendChild(el("span", "compare-k", "开讲前 · 诊断"));
+  before.appendChild(el("p", "compare-v", weak.length ? "薄弱：" + weak.join("；") : "诊断点都站住了"));
+  if (firm.length) before.appendChild(el("p", "compare-note", "已稳：" + firm.join("；")));
+
+  const after = el("div", "compare-col");
+  after.appendChild(el("span", "compare-k", "收口后 · 这份课"));
+  const parts = ["站稳 " + (report.firm == null ? 0 : report.firm) + " 块",
+    "敲晃 " + (report.shaky == null ? 0 : report.shaky) + " 块"];
+  if (report.quiz) parts.push("小测 " + report.quiz);
+  after.appendChild(el("p", "compare-v", parts.join(" · ")));
+  const shaky = (Array.isArray(report.route) ? report.route : [])
+    .filter((r) => r && r.verdict === "shaky").map((r) => r.title).filter(Boolean).slice(0, 4);
+  if (shaky.length) after.appendChild(el("p", "compare-note", "还晃：" + shaky.join("；")));
+
+  box.appendChild(before);
+  box.appendChild(el("div", "compare-arrow", "→"));
+  box.appendChild(after);
+}
+
 export function renderReport(report) {
   state.report = report;
   const set = (id, v) => {
@@ -17,6 +54,7 @@ export function renderReport(report) {
   set("stat-quiz", report.quiz || "—");
   set("stat-alt", report.alt);
   set("stat-deepen", report.deepen);
+  renderCompare(report);
 
   const verdict = document.getElementById("report-verdict");
   const verdictText = document.getElementById("report-verdict-text");
@@ -80,7 +118,9 @@ export function renderReport(report) {
         row.appendChild(el("span", "rexp-title",
           (e.blockTitle ? e.blockTitle + " · " : "") + (e.title || "互动实验") +
           (formLabel ? "（" + formLabel + "）" : "")));
-        if (e.summary) row.appendChild(el("span", "rexp-sum", e.summary));
+        if (e.prediction) row.appendChild(el("span", "rexp-guess", "你猜：" + e.prediction));
+        if (e.summary) row.appendChild(el("span", "rexp-sum", observedPrefix(e) + e.summary));
+        if (e.experimentNote) row.appendChild(el("span", "rexp-note", "实验说明：" + e.experimentNote));
         if (e.explain) row.appendChild(el("span", "rexp-explain", "你的解释：" + e.explain));
         expList.appendChild(row);
       });
@@ -204,17 +244,54 @@ export function setupQuiz() {
         : "这套示例没有自带题库。";
     }
   }
+
+  const timedBtn = $("#btn-quiz-timed");
+  if (timedBtn) {
+    timedBtn.classList.toggle("hidden", btn.disabled);
+    timedBtn.disabled = btn.disabled;
+    timedBtn.textContent = "限时 8 分钟";
+  }
 }
 
-export async function startQuiz() {
+function fmtClock(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return m + ":" + String(s).padStart(2, "0");
+}
+
+function tickQuizTimer() {
+  const q = state.quiz;
+  if (!q || !q.timer) return;
+  const left = Math.max(0, q.timer.endsAt - Date.now());
+  const label = document.getElementById("quiz-timer");
+  if (label) label.textContent = "剩 " + fmtClock(left);
+  if (left <= 0 && !q.graded) {
+    if (q.timer.id) clearInterval(q.timer.id);
+    q.timer.id = 0;
+    finishQuiz();
+  }
+}
+
+function startQuizTimer(minutes) {
+  const q = state.quiz;
+  if (!q || !(minutes > 0)) return;
+  q.timer = { endsAt: Date.now() + minutes * 60 * 1000, id: 0 };
+  tickQuizTimer();
+  q.timer.id = window.setInterval(tickQuizTimer, 500);
+}
+
+export async function startQuiz(options) {
   const btn = $("#btn-quiz");
   if (!btn || state.quiz) return;
+  const timed = options && Number(options.timed) > 0 ? Math.round(Number(options.timed)) : 0;
 
   if (state.mode === "static") {
     const L = state.lesson;
     if (!L || !Array.isArray(L.quiz) || !L.quiz.length) return;
-    state.quiz = { mode: "static", questions: L.quiz.slice(), idx: 0, resolved: [], answers: [], graded: false };
+    state.quiz = { mode: "static", questions: L.quiz.slice(), idx: 0, resolved: [], answers: [], graded: false, timed: timed };
     renderQuiz();
+    if (timed) startQuizTimer(timed);
     return;
   }
 
@@ -247,8 +324,9 @@ export async function startQuiz() {
     }
     const questions = sanitizeQuizQuestions(data);
     if (!questions.length) throw new Error("题目格式不对");
-    state.quiz = { mode: "ai", questions: questions, idx: 0, resolved: [], answers: [], graded: false };
+    state.quiz = { mode: "ai", questions: questions, idx: 0, resolved: [], answers: [], graded: false, timed: timed };
     renderQuiz();
+    if (timed) startQuizTimer(timed);
   } catch (err) {
     btn.disabled = false;
     btn.textContent = "再试一次";
@@ -275,6 +353,11 @@ export function renderQuiz() {
     btn.disabled = true;
     btn.textContent = "小测进行中";
   }
+  const timedBtn = $("#btn-quiz-timed");
+  if (timedBtn) {
+    timedBtn.disabled = true;
+    timedBtn.classList.add("hidden");
+  }
   if (prompt) prompt.classList.add("hidden");
   renderQuizQuestion();
 }
@@ -300,6 +383,12 @@ export function renderQuizQuestion() {
     segs.appendChild(seg);
   });
   top.appendChild(segs);
+  if (q.timer) {
+    const timer = el("span", "quiz-timer");
+    timer.id = "quiz-timer";
+    top.appendChild(timer);
+    tickQuizTimer();
+  }
   body.appendChild(top);
 
   const stage = el("div", "quiz-stage");
@@ -449,6 +538,10 @@ export function finalizeQuiz() {
   const q = state.quiz;
   if (!q || q.graded) return;
   q.graded = true;
+  if (q.timer && q.timer.id) {
+    clearInterval(q.timer.id);
+    q.timer.id = 0;
+  }
 
   const total = q.questions.length;
   const pass = q.questions.filter((it, i) => q.resolved[i] && q.resolved[i].ok).length;
@@ -511,7 +604,7 @@ export function finalizeQuiz() {
     renderFuzzyList(state.endFuzzy);
   }
   if (state.report) {
-    state.report.quiz = pass + " / " + total;
+    state.report.quiz = pass + " / " + total + (q.timed ? " · 限时" : "");
     state.report.quizPass = pass;
     state.report.quizTotal = total;
     renderReport(state.report);
@@ -543,9 +636,21 @@ export function buildReportText() {
         const formLabel = formLabelFor(e.form, e.title);
         const head = (e.blockTitle ? e.blockTitle + " · " : "") + (e.title || "互动实验") +
           (formLabel ? "（" + formLabel + "）" : "");
-        lines.push("实验：" + head + (e.summary ? " · " + e.summary : ""));
+        lines.push("实验：" + head + (e.prediction ? " · 你猜：" + e.prediction : ""));
+        if (e.summary) lines.push(observedPrefix(e) + e.summary);
+        if (e.experimentNote) lines.push("实验说明：" + e.experimentNote);
         if (e.explain) lines.push("你的解释：" + e.explain);
       });
+    }
+    if (r.diagnosis) {
+      const weak = Array.isArray(r.diagnosis.weak) ? r.diagnosis.weak.filter(Boolean) : [];
+      const firm = Array.isArray(r.diagnosis.firm) ? r.diagnosis.firm.filter(Boolean) : [];
+      lines.push("");
+      lines.push("前后对比：");
+      lines.push("开讲前：" + (weak.length ? "薄弱 " + weak.join("；") : "诊断点都站住") +
+        (firm.length ? "；已稳 " + firm.join("；") : ""));
+      lines.push("收口后：站稳 " + (r.firm == null ? 0 : r.firm) + " 块 · 敲晃 " +
+        (r.shaky == null ? 0 : r.shaky) + " 块" + (r.quiz ? " · 小测 " + r.quiz : ""));
     }
     if (r.route && r.route.length) {
       lines.push("");
@@ -571,7 +676,7 @@ export function buildReportText() {
     const total = state.quiz.questions.length;
     const pass = state.quiz.questions.filter((it, i) => state.quiz.resolved[i] && state.quiz.resolved[i].ok).length;
     lines.push("");
-    lines.push("收口小测：答对 " + pass + " / " + total);
+    lines.push("收口小测" + (state.quiz.timed ? "（限时）" : "") + "：答对 " + pass + " / " + total);
   }
   if (fey && fey.text) {
     lines.push("");

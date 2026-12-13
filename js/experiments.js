@@ -1,14 +1,17 @@
 /* 受控实验与模型生成实验渲染 */
-import { $, el, state, upsertExperiment } from './shared.js';
+import { $, LIMITS, el, state, upsertExperiment } from './shared.js';
 import { loadLab, saveLabExperiment } from './lab.js';
 import { wrapGeneratedHtml, formLabelFor } from './sanitize.js';
+import { renderRecipe } from './recipes.js';
+import { mountPredictGate, defaultPredict } from './exp-gate.js';
+import { bumpStat } from './exp-stats.js';
 
 export function renderBlockExtra(block) {
   const box = $("#block-figure");
   if (!box) return;
   box.classList.remove("is-experiment");
   box.hidden = false;
-  const meta = { blockKey: block._key, blockTitle: block.title };
+  const meta = { blockKey: block._key, blockTitle: block.title, block: block };
   if (block.interactive && renderInteractive(block.interactive, box, meta)) return;
   if (block.figure) { box.innerHTML = block.figure; return; }
   box.innerHTML = "";
@@ -21,6 +24,7 @@ export function renderInteractive(spec, box, meta) {
   if (spec.type === "gacha-sim") return renderGachaSim(spec, box);
   if (spec.type === "prism") return renderPrism(spec, box);
   if (spec.type === "pendulum") return renderPendulum(spec, box);
+  if (spec.type === "recipe") return renderRecipe(spec, box, meta);
   if (spec.type === "generated") return renderGeneratedExperiment(spec, box, meta);
   return false;
 }
@@ -545,7 +549,7 @@ export function renderPrism(spec, box) {
   const DEG = 180 / Math.PI;
 
   let medium = p.medium === "water" ? "water" : "glass";
-  let angle = clamp(Math.round(Number(p.angle) || 49), 42, 62);
+  let angle = clamp(Math.round((Number(p.angle) || 49) * 10) / 10, 42, 62);
 
   // 三棱镜几何（SVG 坐标，y 向下）：顶角约 60°，左脸进光、右脸出光
   const compact = window.matchMedia("(max-width: 720px)").matches;
@@ -610,14 +614,14 @@ export function renderPrism(spec, box) {
         '<div class="exp-readout" aria-live="polite"><span class="prism-io"></span><span class="prism-sep"></span><span class="prism-med"></span></div>' +
         '<div class="prism-scene"><div class="prism-svg"></div></div>' +
         '<div class="prism-controls">' +
-          '<span class="prism-angle-wrap"><label for="prism-angle">转动棱镜 · 入射角 <output class="prism-angleval">' + angle + '°</output></label>' +
-          '<input id="prism-angle" class="prism-angle" type="range" min="42" max="62" step="1" value="' + angle + '"></span>' +
+          '<span class="prism-angle-wrap"><label for="prism-angle">转动棱镜 · 入射角 <output class="prism-angleval">' + fmt1(angle) + '°</output></label>' +
+          '<input id="prism-angle" class="prism-angle" type="range" min="42" max="62" step="0.1" value="' + angle + '"></span>' +
           '<span class="prism-media" role="group" aria-label="棱镜材质">' +
             '<button type="button" data-medium="glass" class="is-on">玻璃</button>' +
             '<button type="button" data-medium="water">水</button>' +
           '</span>' +
         '</div>' +
-        '<p class="prism-caption">读数是真实折射算出来的；图上的彩色扇形放大到 7 倍，不然只差 1° 多一点，屏幕上几乎看不清。彩虹就是同一套过程在雨滴里上演。</p>' +
+        '<p class="prism-caption">读数是真实折射算出来的；图上的彩色扇形放大到 7 倍，不然只差 1° 多一点，屏幕上几乎看不清。彩虹就是同一套过程在雨滴里上演。也可以直接在画面上左右拖动来转动它。</p>' +
         '<div class="exp-finish">' +
           '<div class="exp-compare"></div>' +
           '<label class="exp-explain">用一句话解释：为什么白光进去、出来就分开了？' +
@@ -650,7 +654,6 @@ export function renderPrism(spec, box) {
   const resetBtn = q(".exp-reset");
 
   let pred = null;
-  let raf = 0;
 
   function canAnim() {
     return !!window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -785,11 +788,11 @@ export function renderPrism(spec, box) {
     ioEl.textContent = "白光 → 七色";
     sepEl.textContent = "紫 " + fmt1(st.violet) + "° · 红 " + fmt1(st.red) + "°";
     medEl.textContent = M.name + " · 分离 " + fmt1(st.sep) + "°";
-    compare.textContent = "入射 " + angle + "° · " + M.name + " · 紫光偏折 " + fmt1(st.violet) +
+    compare.textContent = "入射 " + fmt1(angle) + "° · " + M.name + " · 紫光偏折 " + fmt1(st.violet) +
       "° / 红光 " + fmt1(st.red) + "° · 分离 " + fmt1(st.sep) + "°（图中放大 " + EXAG + "×）";
     if (state.experiment) {
       state.experiment.summary = (pred ? "预测「" + pred.text + "」" + (pred.ok ? "✓" : "✗") + " · " : "") +
-        M.name + "棱镜 · 入射 " + angle + "° · 紫 " + fmt1(st.violet) + "° / 红 " + fmt1(st.red) +
+        M.name + "棱镜 · 入射 " + fmt1(angle) + "° · 紫 " + fmt1(st.violet) + "° / 红 " + fmt1(st.red) +
         "° · 分离 " + fmt1(st.sep) + "°";
     }
   }
@@ -825,16 +828,36 @@ export function renderPrism(spec, box) {
   });
 
   let lastStats = null;
-  slider.addEventListener("input", () => {
-    angle = clamp(Math.round(Number(slider.value) || 49), 42, 62);
-    angleVal.textContent = angle + "°";
-    if (raf) return;
-    raf = requestAnimationFrame(() => {
-      raf = 0;
-      lastStats = draw(false);
-      if (lastStats) update(lastStats);
+  function applyAngle(v) {
+    angle = clamp(Math.round(v * 10) / 10, 42, 62);
+    slider.value = String(angle);
+    angleVal.textContent = fmt1(angle) + "°";
+    lastStats = draw(false);
+    if (lastStats) update(lastStats);
+  }
+  slider.addEventListener("input", () => applyAngle(Number(slider.value) || 49));
+
+  const sceneEl = q(".prism-scene");
+  if (sceneEl) {
+    let drag = null;
+    sceneEl.addEventListener("pointerdown", (e) => {
+      if (e.button != null && e.button !== 0) return;
+      drag = { x: e.clientX, a: angle };
+      try { sceneEl.setPointerCapture(e.pointerId); } catch (err) {}
+      sceneEl.classList.add("is-dragging");
+      e.preventDefault();
     });
-  });
+    sceneEl.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      applyAngle(drag.a - (e.clientX - drag.x) * 0.12);
+    });
+    const endDrag = () => {
+      drag = null;
+      sceneEl.classList.remove("is-dragging");
+    };
+    sceneEl.addEventListener("pointerup", endDrag);
+    sceneEl.addEventListener("pointercancel", endDrag);
+  }
 
   mediaBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -867,7 +890,7 @@ export function renderPendulum(spec, box) {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const fmt1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
   const fmt2 = (v) => (Math.round(v * 100) / 100).toFixed(2);
-  let length = clamp(Number(p.length) || 1, 0.4, 2);
+  let length = clamp(Math.round((Number(p.length) || 1) * 100) / 100, 0.4, 2);
   let gravity = clamp(Number(p.gravity) || 9.8, 1.6, 24.8);
   let mass = clamp(Number(p.mass) || 0.5, 0.5, 2);
   const ampDeg = clamp(Number(p.amplitude) || 20, 10, 30);
@@ -893,7 +916,7 @@ export function renderPendulum(spec, box) {
         '<div class="prism-scene"><div class="prism-svg pend-svg"></div></div>' +
         '<div class="prism-controls">' +
           '<span class="prism-angle-wrap"><label for="pend-length">摆长 <output class="pend-lengthval">' + fmt2(length) + ' m</output></label>' +
-            '<input id="pend-length" class="prism-angle pend-length" type="range" min="0.4" max="2" step="0.05" value="' + length + '"></span>' +
+            '<input id="pend-length" class="prism-angle pend-length" type="range" min="0.4" max="2" step="0.01" value="' + length + '"></span>' +
           '<span class="prism-media pend-gravity" role="group" aria-label="重力">' +
             '<button type="button" data-g="1.6">月球</button>' +
             '<button type="button" data-g="9.8">地球</button>' +
@@ -904,7 +927,7 @@ export function renderPendulum(spec, box) {
             '<button type="button" data-m="2">重球</button>' +
           '</span>' +
         '</div>' +
-        '<p class="prism-caption">周期由摆长和重力决定，跟摆球多重几乎无关。动画按真实单摆方程积分；旁边给的是小角度公式 2π√(L/g)。</p>' +
+        '<p class="prism-caption">周期由摆长和重力决定，跟摆球多重几乎无关。动画按真实单摆方程积分；旁边给的是小角度公式 2π√(L/g)。也可以直接在画面上上下拖动来改摆长。</p>' +
         '<div class="exp-finish">' +
           '<div class="exp-compare"></div>' +
           '<label class="exp-explain">用一句话解释：为什么摆球换重了，周期几乎不变？' +
@@ -1091,10 +1114,44 @@ export function renderPendulum(spec, box) {
   });
 
   slider.addEventListener("input", () => {
-    length = clamp(Math.round(Number(slider.value) * 20) / 20, 0.4, 2);
+    length = clamp(Math.round(Number(slider.value) * 100) / 100, 0.4, 2);
     lengthVal.textContent = fmt2(length) + " m";
     restart();
   });
+
+  const pendScene = q(".pend-svg");
+  if (pendScene) {
+    let drag = false;
+    const applyDrag = (e) => {
+      const rect = pendScene.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = (e.clientX - rect.left) * 640 / rect.width;
+      const y = (e.clientY - rect.top) * 320 / rect.height;
+      const r = Math.hypot(x - PIVOT.x, y - PIVOT.y);
+      const next = clamp(0.4 + ((r - 60) / 190) * 1.6, 0.4, 2);
+      length = Math.round(next * 100) / 100;
+      slider.value = String(length);
+      lengthVal.textContent = fmt2(length) + " m";
+      restart();
+    };
+    pendScene.addEventListener("pointerdown", (e) => {
+      if (e.button != null && e.button !== 0) return;
+      drag = true;
+      try { pendScene.setPointerCapture(e.pointerId); } catch (err) {}
+      pendScene.classList.add("is-dragging");
+      e.preventDefault();
+      applyDrag(e);
+    });
+    pendScene.addEventListener("pointermove", (e) => {
+      if (drag) applyDrag(e);
+    });
+    const endDrag = () => {
+      drag = false;
+      pendScene.classList.remove("is-dragging");
+    };
+    pendScene.addEventListener("pointerup", endDrag);
+    pendScene.addEventListener("pointercancel", endDrag);
+  }
 
   gBtns.forEach((b) => b.addEventListener("click", () => {
     gravity = clamp(Number(b.dataset.g) || 9.8, 1.6, 24.8);
@@ -1145,6 +1202,26 @@ window.addEventListener("message", (event) => {
   if (!meta) return;
   const data = event.data;
   if (!data || data.source !== "jiangtou-experiment") return;
+  if (data.type === "health" && meta.health) {
+    meta.health.mounted = true;
+    const n = Math.round(Number(data.frames));
+    if (Number.isFinite(n) && n > meta.health.frames) meta.health.frames = n;
+    if (meta.health.frames > 0) meta.health.lastTick = Date.now();
+    if (!meta.health.countedMounted) {
+      meta.health.countedMounted = true;
+      bumpStat("mounted");
+    }
+    return;
+  }
+  if (data.type === "error" && meta.health) {
+    const msg = cleanReadout(data.message, 120);
+    if (msg && meta.health.errors.length < 5) meta.health.errors.push(msg);
+    return;
+  }
+  if (data.type === "blank" && meta.health) {
+    meta.health.blank = true;
+    return;
+  }
   if (data.type === "height") {
     // 内容比初始高度更高时放大画框，避免实验里出现内部滚动条；只增不减、封顶
     const n = Math.round(Number(data.height));
@@ -1161,6 +1238,10 @@ window.addEventListener("message", (event) => {
   const summary = cleanReadout(data.summary, 600);
   const explain = cleanReadout(data.explain, 600);
   if (!label && !summary) return;
+  if (meta.health && !meta.health.countedReadout) {
+    meta.health.countedReadout = true;
+    bumpStat("readout");
+  }
   upsertExperiment(meta.blockKey, {
     blockTitle: meta.blockTitle || "",
     title: meta.title,
@@ -1170,6 +1251,9 @@ window.addEventListener("message", (event) => {
     meta.statusEl.hidden = false;
     meta.statusEl.textContent = "读数已记入报告" +
       (label || summary ? "：" + [label, summary].filter(Boolean).join(" · ") : "");
+    meta.statusEl.classList.remove("exp-flash");
+    void meta.statusEl.offsetWidth;
+    meta.statusEl.classList.add("exp-flash");
   }
   if (meta.hintEl) meta.hintEl.hidden = true;
   if (meta.readoutTimer) {
@@ -1178,9 +1262,14 @@ window.addEventListener("message", (event) => {
   }
 });
 
+function existingPrediction(key) {
+  const list = state.dyn && Array.isArray(state.dyn.experiments) ? state.dyn.experiments : [];
+  const hit = list.find((e) => e && e.key === key);
+  return hit && hit.prediction ? String(hit.prediction) : "";
+}
+
 export function renderGeneratedExperiment(spec, box, meta) {
-  const p = spec.params || {};
-  const title = String(p.title || "互动实验").slice(0, 80);
+  const p = spec.params || {};  const title = String(p.title || "互动实验").slice(0, 80);
   const formTag = String(p.form || "").slice(0, 40);
   const height = Math.max(260, Math.min(480, Math.round(Number(p.height) || 360)));
   const rawHtml = String(p.html || "");
@@ -1194,13 +1283,19 @@ export function renderGeneratedExperiment(spec, box, meta) {
   box.innerHTML =
     '<div class="experiment generated" data-type="generated">' +
       '<div class="exp-head"><span class="exp-label">实验</span><span class="exp-note">模型现场生成 · 沙箱运行</span></div>' +
+      '<div class="gen-guide">' +
+        '<p class="gen-guide-line"><span class="gen-guide-k">怎么玩</span><span class="gen-goal"></span></p>' +
+        '<p class="gen-guide-line"><span class="gen-guide-k">怎么看</span><span class="gen-reading"></span></p>' +
+      '</div>' +
+      '<div class="gen-gate"></div>' +
       '<div class="gen-frame" style="height:' + height + 'px">' +
+        '<div class="gen-cover">先写下猜测，实验就启动</div>' +
         '<iframe title="' + title.replace(/"/g, "&quot;") + '" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>' +
       '</div>' +
       '<p class="gen-note">这一块没有内置实验，模型按内容现做了一个。它在隔离沙箱里运行，读不到本页的 Key，也不能联网；画面不对可以重新加载或收起。</p>' +
       '<p class="gen-readout" hidden></p>' +
       '<p class="gen-hint" hidden>还没收到这个实验的自动读数——你发现了什么，写进下面这句话，报告也会带上。</p>' +
-      '<div class="exp-finish">' +
+      '<div class="exp-finish" hidden>' +
         (formLine ? '<div class="exp-compare">做成了「' + formLine + '」的形式</div>' : '') +
         '<label class="exp-explain">用一句话记下：你改了什么，看到了什么？' +
           '<textarea rows="2" placeholder="比如：把某个参数调大之后，结果从……变成了……"></textarea>' +
@@ -1210,6 +1305,7 @@ export function renderGeneratedExperiment(spec, box, meta) {
         '<button class="exp-btn exp-save" type="button">收藏这个实验</button>' +
         '<button class="exp-btn exp-reload" type="button">重新加载实验</button>' +
         '<button class="exp-btn exp-hide" type="button">收起实验</button>' +
+        '<button class="linkbtn exp-copy-raw hidden" type="button">复制原始返回</button>' +
       '</div>' +
     '</div>';
 
@@ -1223,8 +1319,18 @@ export function renderGeneratedExperiment(spec, box, meta) {
   const reloadBtn = q(".exp-reload");
   const hideBtn = q(".exp-hide");
   const statusEl = q(".gen-readout");
+  const copyRawBtn = q(".exp-copy-raw");
+  const goalEl = q(".gen-goal");
+  const readingEl = q(".gen-reading");
+  if (goalEl) {
+    goalEl.textContent = p.goal || "动一动里面的控件（滑块 / 按钮 / 时间轴），每动一次就看看数字怎么变。";
+  }
+  if (readingEl) {
+    readingEl.textContent = p.reading || "重点不是记住数字，而是它随哪个量变大、随哪个量变小；读数会自动记进报告。";
+  }
 
   upsertExperiment(blockKey, { blockTitle: meta.blockTitle || "", title: title, form: String(p.form || "").slice(0, 40) });
+  bumpStat("cases");
 
   const hintEl = q(".gen-hint");
 
@@ -1255,10 +1361,152 @@ export function renderGeneratedExperiment(spec, box, meta) {
     }, 8000);
   };
 
-  if (iframe) {
+  // 健康监工：挂载 / 帧循环 / 脚本报错；先免费重载一次，再失败就带原因重做一次
+  const health = {
+    mounted: false,
+    frames: 0,
+    lastTick: 0,
+    errors: [],
+    started: Date.now(),
+    pausedAt: 0,
+    reloaded: 0,
+    done: false
+  };
+  frameInfo.health = health;
+  frameInfo.block = meta.block || null;
+
+  let watchdogId = 0;
+  const stopWatchdog = () => {
+    if (watchdogId) {
+      clearInterval(watchdogId);
+      watchdogId = 0;
+    }
+  };
+  const resetHealth = () => {
+    health.mounted = false;
+    health.frames = 0;
+    health.lastTick = 0;
+    health.errors = [];
+    health.started = Date.now();
+    health.pausedAt = 0;
+    health.done = false;
+  };
+  const setStatus = (text) => {
+    if (!statusEl) return;
+    statusEl.hidden = false;
+    statusEl.textContent = text;
+  };
+
+  const failHealth = (reason) => {
+    if (health.done) return;
+    stopWatchdog();
+    health.done = true;
+    if (hintEl) hintEl.hidden = true;
+    if (frameInfo.readoutTimer) {
+      clearTimeout(frameInfo.readoutTimer);
+      frameInfo.readoutTimer = 0;
+    }
+    if (health.reloaded < 1 && iframe) {
+      health.reloaded += 1;
+      bumpStat("reloads");
+      resetHealth();
+      setStatus("实验没跑稳（" + reason + "），正在重新加载一次…");
+      iframe.srcdoc = wrapGeneratedHtml(rawHtml);
+      armHint();
+      startWatchdog();
+      return;
+    }
+    const d = state.dyn;
+    const block = frameInfo.block;
+    const key = frameInfo.blockKey;
+    if (d && d.active && state.mode === "dynamic" && block && d.current === block &&
+        !(d.genHealthRetried && d.genHealthRetried[key]) && d.calls < LIMITS.maxCalls - 2) {
+      d.genHealthRetried = d.genHealthRetried || {};
+      d.genHealthRetried[key] = true;
+      bumpStat("regens");
+      setStatus("实验没跑稳（" + reason + "），正在按这块内容重做一次…");
+      document.dispatchEvent(new CustomEvent("jiangtou:regen", { detail: { block: block } }));
+      return;
+    }
+    bumpStat("failed");
+    if (copyRawBtn) copyRawBtn.classList.remove("hidden");
+    setStatus("实验没跑稳：" + reason + "。点「重新加载实验」或收起这一块。");
+  };
+
+  const checkHealth = () => {
+    if (!box.isConnected) {
+      stopWatchdog();
+      return;
+    }
+    if (statusEl && !statusEl.isConnected) {
+      stopWatchdog();
+      return;
+    }
+    if (health.done) {
+      stopWatchdog();
+      return;
+    }
+    if (statusEl && !statusEl.hidden && /读数已记入报告/.test(statusEl.textContent)) {
+      health.done = true;
+      stopWatchdog();
+      return;
+    }
+    if (document.hidden) {
+      health.pausedAt = Date.now();
+      return;
+    }
+    if (health.pausedAt) {
+      const delta = Date.now() - health.pausedAt;
+      health.started += delta;
+      if (health.lastTick) health.lastTick += delta;
+      health.pausedAt = 0;
+    }
+    const now = Date.now();
+    if (!health.mounted && now - health.started > 6000) {
+      failHealth("实验没有启动");
+      return;
+    }
+    if (health.mounted && health.lastTick && now - health.lastTick > 4500) {
+      failHealth("实验画面停止响应");
+      return;
+    }
+    if (health.errors.length && now - health.started > 4000) {
+      failHealth("脚本报错：" + health.errors[0]);
+      return;
+    }
+    if (health.blank && now - health.started > 6500) {
+      failHealth("实验画面是空的（画布没有内容）");
+    }
+  };
+  const startWatchdog = () => {
+    stopWatchdog();
+    watchdogId = window.setInterval(checkHealth, 1000);
+  };
+
+  const cover = q(".gen-cover");
+  const finish = q(".exp-finish");
+  let frameStarted = false;
+  const startFrame = () => {
+    if (frameStarted || !iframe) return;
+    frameStarted = true;
+    if (cover) cover.remove();
+    if (finish) finish.hidden = false;
     iframe.srcdoc = wrapGeneratedHtml(rawHtml);
     frameMeta.set(iframe.contentWindow, frameInfo);
     armHint();
+    startWatchdog();
+  };
+  const gateHost = q(".gen-gate");
+  if (gateHost) {
+    mountPredictGate(gateHost, p.predict || defaultPredict("generated", p), {
+      value: existingPrediction(blockKey),
+      onCommit(value) {
+        upsertExperiment(blockKey, { prediction: value });
+        startFrame();
+      }
+    });
+  } else {
+    startFrame();
   }
 
   recordBtn.addEventListener("click", () => {
@@ -1301,15 +1549,42 @@ export function renderGeneratedExperiment(spec, box, meta) {
 
   reloadBtn.addEventListener("click", () => {
     if (iframe) {
+      resetHealth();
+      if (statusEl) statusEl.hidden = true;
+      if (copyRawBtn) copyRawBtn.classList.add("hidden");
       iframe.srcdoc = wrapGeneratedHtml(rawHtml);
       armHint();
+      startWatchdog();
     }
   });
 
   hideBtn.addEventListener("click", () => {
+    stopWatchdog();
     box.hidden = true;
     box.innerHTML = "";
   });
+
+  if (copyRawBtn) {
+    copyRawBtn.addEventListener("click", async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(rawHtml);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = rawHtml;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+        }
+        copyRawBtn.textContent = "已复制原始返回";
+      } catch (e) {
+        copyRawBtn.textContent = "复制失败";
+      }
+    });
+  }
 
   return true;
 }

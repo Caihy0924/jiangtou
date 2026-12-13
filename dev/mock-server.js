@@ -3,274 +3,18 @@
 // 在讲透「设定」里：接口类型 = OpenAI 兼容，Base URL = http://127.0.0.1:9137/v1，
 // API Key 随便填一个非空值，模型填 mock。
 const http = require("http");
+const fs = require("fs");
+const path = require("path");
+
+const readFixture = (name) => fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8");
 
 const PORT = 9137;
+let healthRetryHits = 0;
+let blankTestHits = 0;
 
-const EXPERIMENT_HTML = `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8">
-<style>
-  html,body{margin:0;height:100%;background:#141413;color:#faf9f5;font-family:Bahnschrift,"Microsoft YaHei",sans-serif}
-  .wrap{padding:16px 18px;box-sizing:border-box;height:100%;display:flex;flex-direction:column;gap:10px}
-  .k{font-size:10px;letter-spacing:.18em;color:rgba(250,249,245,.5)}
-  .row{display:flex;align-items:center;gap:10px;font-size:12.5px;color:rgba(250,249,245,.8)}
-  input[type=range]{flex:1;accent-color:#d97757;height:2px}
-  output{min-width:70px;text-align:right;color:#d97757;font-weight:700}
-  .bars{display:grid;gap:8px;margin-top:2px}
-  .bar{display:grid;grid-template-columns:86px 1fr 86px;align-items:center;gap:8px;font-size:11.5px;color:rgba(250,249,245,.7)}
-  .track{height:14px;background:rgba(250,249,245,.07);position:relative;overflow:hidden}
-  .fill{position:absolute;inset:0 auto 0 0;width:0;background:#d97757;transition:width .18s ease}
-  .fill.cool{background:rgba(250,249,245,.35)}
-  .val{text-align:right;font-variant-numeric:tabular-nums;color:#faf9f5}
-  .readout{display:flex;justify-content:space-between;gap:10px;border-top:1px solid rgba(250,249,245,.12);border-bottom:1px solid rgba(250,249,245,.12);padding:8px 0;font-size:11.5px;color:rgba(250,249,245,.65)}
-  .readout b{color:#faf9f5;font-weight:700}
-  .concl{margin:0;font-size:12.5px;line-height:1.6;color:rgba(250,249,245,.8);border-left:2px solid #d97757;padding-left:9px}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <div class="k">机会成本 · OPPORTUNITY COST</div>
-  <div class="row">
-    <span>去上班的月薪</span>
-    <input id="salary" type="range" min="3000" max="15000" step="500" value="8000">
-    <output id="sv">8000 元</output>
-  </div>
-  <div class="bars">
-    <div class="bar"><span>会计利润</span><div class="track"><div class="fill cool" id="accBar"></div></div><span class="val">10000 元</span></div>
-    <div class="bar"><span>机会成本</span><div class="track"><div class="fill" id="oppBar"></div></div><span class="val" id="oppVal">8000 元</span></div>
-    <div class="bar"><span>经济利润</span><div class="track"><div class="fill" id="ecoBar"></div></div><span class="val" id="ecoVal">2000 元</span></div>
-  </div>
-  <div class="readout"><span>账面赚 <b>10000</b> 元</span><span>放弃的工资 <b id="rOpp">8000</b> 元</span><span>真实多赚 <b id="rEco">2000</b> 元</span></div>
-  <p class="concl" id="concl"></p>
-</div>
-<script>
-  var salary = document.getElementById('salary');
-  var sv = document.getElementById('sv');
-  var oppBar = document.getElementById('oppBar');
-  var ecoBar = document.getElementById('ecoBar');
-  var oppVal = document.getElementById('oppVal');
-  var ecoVal = document.getElementById('ecoVal');
-  var rOpp = document.getElementById('rOpp');
-  var rEco = document.getElementById('rEco');
-  var concl = document.getElementById('concl');
-  var MAX = 15000, SHOP = 10000;
-  function render() {
-    var s = Number(salary.value);
-    var eco = SHOP - s;
-    sv.textContent = s + ' 元';
-    oppVal.textContent = s + ' 元';
-    ecoVal.textContent = (eco >= 0 ? '+' : '') + eco + ' 元';
-    rOpp.textContent = s;
-    rEco.textContent = (eco >= 0 ? '+' : '') + eco;
-    oppBar.style.width = Math.round(s / MAX * 100) + '%';
-    ecoBar.style.width = Math.round(Math.abs(eco) / MAX * 100) + '%';
-    ecoBar.style.background = eco >= 0 ? '#d97757' : '#8a5ab5';
-    if (eco > 0) {
-      concl.textContent = '账本赚 ' + SHOP + ' 元，但上班本可以赚 ' + s + ' 元——真正多出来的只有 ' + eco + ' 元。';
-    } else if (eco === 0) {
-      concl.textContent = '账本赚 ' + SHOP + ' 元，正好等于上班的收入——开店并没有让你更划算。';
-    } else {
-      concl.textContent = '账本还赚 ' + SHOP + ' 元，可比上班少赚了 ' + Math.abs(eco) + ' 元——会计利润是正的，经济利润是负的。';
-    }
-  }
-  salary.addEventListener('input', render);
-  function report() {
-    try {
-      if (window.jiangtouReadout) window.jiangtouReadout({
-        label: '月薪 ' + salary.value + ' 元',
-        summary: '机会成本 ' + salary.value + ' 元 · 经济利润 ' + (SHOP - Number(salary.value)) + ' 元',
-        explain: '工资越高，机会成本越大，经济利润越小。'
-      });
-    } catch (e) {}
-  }
-  salary.addEventListener('input', function () { render(); setTimeout(report, 120); });
-  setTimeout(report, 350);
-  render();
-</script>
-</body>
-</html>`;
+const EXPERIMENT_HTML = readFixture("opportunity-cost-experiment.html");
 
-const SOLAR_EXPERIMENT_HTML = `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8">
-<style>
-  html,body{margin:0;height:100%;background:#141413;color:#faf9f5;font-family:Bahnschrift,"Microsoft YaHei",sans-serif}
-  .wrap{padding:12px 16px;box-sizing:border-box;height:100%;display:flex;flex-direction:column;gap:8px}
-  .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-  .k{font-size:10px;letter-spacing:.16em;color:rgba(250,249,245,.5)}
-  .score{font-size:12px;color:#d97757;font-variant-numeric:tabular-nums}
-  canvas{width:100%;height:238px;display:block}
-  .strip{position:relative;height:18px;border-top:1px solid rgba(250,249,245,.12);border-bottom:1px solid rgba(250,249,245,.12)}
-  .dot{position:absolute;top:5px;width:7px;height:7px;border-radius:50%;transform:translateX(-50%)}
-  .row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:11.5px;color:rgba(250,249,245,.75)}
-  input[type=range]{flex:1;min-width:120px;accent-color:#d97757}
-  button{background:none;border:1px solid rgba(250,249,245,.3);color:#faf9f5;padding:5px 9px;font-size:11px;cursor:pointer}
-  button:hover{border-color:#d97757}
-  .concl{margin:0;font-size:11.5px;line-height:1.55;color:rgba(250,249,245,.7)}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <div class="top"><span class="k">太阳系 · 七星连线</span><span class="score" id="score">对齐度 0.00</span></div>
-  <canvas id="cv"></canvas>
-  <div class="strip" id="strip"></div>
-  <div class="row">
-    <span id="tv">t = 0 年</span>
-    <input id="t" type="range" min="0" max="2000" step="0.5" value="0">
-    <button id="find" type="button">找七星连线</button>
-    <button id="play" type="button">播放</button>
-  </div>
-  <p class="concl" id="concl"></p>
-</div>
-<script>
-  var planets = [
-    { n: "水星", p: 0.24, c: "#b9b3a5", phase: 0.4 },
-    { n: "金星", p: 0.62, c: "#e0c07a", phase: 1.3 },
-    { n: "火星", p: 1.88, c: "#c25f3d", phase: 2.2 },
-    { n: "木星", p: 11.86, c: "#d9a066", phase: 3.1 },
-    { n: "土星", p: 29.46, c: "#d9c48a", phase: 4.2 },
-    { n: "天王星", p: 84.01, c: "#8fd3d0", phase: 5.3 },
-    { n: "海王星", p: 164.8, c: "#6f8fd6", phase: 0.9 }
-  ];
-  var cv = document.getElementById("cv");
-  var ctx = cv.getContext("2d");
-  var strip = document.getElementById("strip");
-  var slider = document.getElementById("t");
-  var tv = document.getElementById("tv");
-  var scoreEl = document.getElementById("score");
-  var concl = document.getElementById("concl");
-  var play = false, raf = null, reportTimer = null;
-
-  planets.forEach(function (pl) {
-    var d = document.createElement("span");
-    d.className = "dot";
-    d.style.background = pl.c;
-    strip.appendChild(d);
-    pl.el = d;
-  });
-
-  function resize() {
-    var r = cv.getBoundingClientRect();
-    cv.width = Math.round(r.width * devicePixelRatio);
-    cv.height = Math.round(r.height * devicePixelRatio);
-    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-    draw();
-  }
-  window.addEventListener("resize", resize);
-
-  function angles(t) {
-    return planets.map(function (pl) {
-      var a = (2 * Math.PI * t / pl.p + pl.phase) % (2 * Math.PI);
-      return a < 0 ? a + 2 * Math.PI : a;
-    });
-  }
-  function scoreAt(t) {
-    var sx = 0, sy = 0;
-    angles(t).forEach(function (a) { sx += Math.cos(a); sy += Math.sin(a); });
-    return Math.sqrt(sx * sx + sy * sy) / planets.length;
-  }
-  function spanAt(t) {
-    var arr = angles(t).slice().sort(function (a, b) { return a - b; });
-    var gap = 0;
-    for (var i = 0; i < arr.length; i++) {
-      var next = i === arr.length - 1 ? arr[0] + Math.PI * 2 : arr[i + 1];
-      gap = Math.max(gap, next - arr[i]);
-    }
-    return 360 - gap * 180 / Math.PI;
-  }
-
-  function draw() {
-    var w = cv.clientWidth, h = cv.clientHeight;
-    if (w < 40 || h < 40) return;
-    ctx.clearRect(0, 0, w, h);
-    var cx = w / 2, cy = h / 2, base = Math.max(20, Math.min(w, h) / 2 - 14);
-    var t = Number(slider.value);
-    var ang = angles(t);
-    planets.forEach(function (pl, i) {
-      ctx.strokeStyle = "rgba(250,249,245,.10)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(cx, cy, base * (0.32 + i * 0.11), 0, Math.PI * 2);
-      ctx.stroke();
-    });
-    var g = ctx.createRadialGradient(cx, cy, 1, cx, cy, 16);
-    g.addColorStop(0, "rgba(217,119,87,.9)");
-    g.addColorStop(1, "rgba(217,119,87,0)");
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#d97757";
-    ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2); ctx.fill();
-    planets.forEach(function (pl, i) {
-      var r = base * (0.32 + i * 0.11);
-      var x = cx + Math.cos(ang[i]) * r;
-      var y = cy + Math.sin(ang[i]) * r;
-      ctx.fillStyle = pl.c;
-      ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "rgba(250,249,245,.55)";
-      ctx.font = "10px Bahnschrift, Microsoft YaHei, sans-serif";
-      ctx.fillText(pl.n, x + (i % 2 === 0 ? 6 : -30), y - 5 - (i % 3) * 8);
-    });
-  }
-
-  function render() {
-    var t = Number(slider.value);
-    var score = scoreAt(t);
-    var span = spanAt(t);
-    draw();
-    tv.textContent = "t = " + t.toFixed(1) + " 年";
-    scoreEl.textContent = "对齐度 " + score.toFixed(2);
-    planets.forEach(function (pl, i) {
-      var a = angles(t)[i];
-      pl.el.style.left = (a / (Math.PI * 2) * 100).toFixed(2) + "%";
-    });
-    if (score > 0.95) concl.textContent = "几乎排成一条线了——七颗行星的方位差不到十几度。";
-    else if (score > 0.8) concl.textContent = "已经很接近：七颗行星挤在同一边，但还没完全对齐。";
-    else concl.textContent = "还散着：七颗行星各有各的节奏，连线要等它们恰好走到同一方位。";
-    if (window.jiangtouReadout) {
-      clearTimeout(reportTimer);
-      reportTimer = setTimeout(function () {
-        window.jiangtouReadout({
-          label: "t = " + t.toFixed(1) + " 年",
-          summary: "对齐度 " + score.toFixed(2) + " · 夹角跨度 " + span.toFixed(0) + "°",
-          explain: concl.textContent
-        });
-      }, 180);
-    }
-  }
-
-  slider.addEventListener("input", render);
-  document.getElementById("find").addEventListener("click", function () {
-    var bestT = 0.5, best = -1;
-    for (var t = 0.5; t <= 2000; t += 0.5) {
-      var s = scoreAt(t);
-      if (s > best) { best = s; bestT = t; }
-    }
-    slider.value = bestT;
-    render();
-  });
-  document.getElementById("play").addEventListener("click", function () {
-    play = !play;
-    this.textContent = play ? "暂停" : "播放";
-    if (play && !raf) {
-      var last = performance.now();
-      raf = requestAnimationFrame(function step(now) {
-        var dt = (now - last) / 1000;
-        last = now;
-        if (!play) { raf = null; return; }
-        slider.value = (Number(slider.value) + dt * 8) % 2000;
-        render();
-        raf = requestAnimationFrame(step);
-      });
-    }
-  });
-
-  requestAnimationFrame(resize);
-  setTimeout(render, 500);
-</script>
-</body>
-</html>`;
+const SOLAR_EXPERIMENT_HTML = readFixture("solar-experiment.html");
 
 function json(res, obj) {
   res.writeHead(200, {
@@ -324,6 +68,137 @@ const server = http.createServer((req, res) => {
         content = JSON.stringify({ needed: true, title: "截断重试成功", height: 300, form: "最小实验", tags: ["测试"] }) + '\n---HTML---\n' +
           EXPERIMENT_HTML + '\n---END---';
         console.log("[mock] experiment truncation test: compact retry succeeded");
+      } else if (/模拟测试/.test(q + " " + blockTitle)) {
+        content = JSON.stringify({
+          needed: true,
+          kind: "sim",
+          title: "模拟测试：热水怎么变凉",
+          form: "实时模拟",
+          vars: [
+            { key: "k", label: "散热系数", min: 0.01, max: 0.2, step: 0.001, value: 0.06, unit: "/秒" },
+            { key: "room", label: "室温", min: 10, max: 30, step: 0.5, value: 22, unit: "℃" }
+          ],
+          state: [{ key: "T", label: "水温", init: 90 }],
+          dt: 0.05,
+          window: 60,
+          rules: ["T = T - k*(T - room)*dt"],
+          readouts: [
+            { label: "水温", expr: "T", unit: "℃", decimals: 1 },
+            { label: "和室温差", expr: "T - room", unit: "℃", decimals: 1 }
+          ],
+          predict: { question: "把散热系数调大，水温会…", options: ["降得更快", "降得更慢", "不变"] },
+          conclusion: "温差越大散热越快，所以水温先掉得猛，越接近室温越慢。"
+        });
+        console.log("[mock] sim recipe for:", (blockTitle || q).slice(0, 40));
+      } else if (/音乐测试/.test(q + " " + blockTitle)) {
+        content = JSON.stringify({
+          needed: true,
+          kind: "music",
+          title: "音乐测试：大三度与小三度",
+          form: "旋律与音阶",
+          tempo: 120,
+          patterns: [
+            { label: "大三度", notes: ["C4", "E4"] },
+            { label: "小三度", notes: ["C4", "Eb4"] }
+          ],
+          predict: { question: "哪一段听起来更亮？", options: ["大三度", "小三度"] },
+          conclusion: "大三度的频率比更接近简单的整数比，听起来更协和、更亮。"
+        });
+        console.log("[mock] music recipe for:", (blockTitle || q).slice(0, 40));
+      } else if (/化学测试/.test(q + " " + blockTitle)) {
+        content = JSON.stringify({
+          needed: true,
+          kind: "chem",
+          title: "化学测试：铁生锈",
+          form: "反应示意",
+          reactants: [
+            { formula: "Fe", name: "铁", coef: 4, color: "#8a8f98" },
+            { formula: "O2", name: "氧气", coef: 3, color: "#7fa6b8" }
+          ],
+          products: [{ formula: "Fe2O3", name: "氧化铁", coef: 2, color: "#b4552d" }],
+          condition: "潮湿空气",
+          type: "oxidation",
+          energy: "exo",
+          phenomenon: "表面变成红褐色",
+          temp: 25,
+          predict: { question: "温度升高，生锈会…", options: ["更快", "更慢", "不变"] },
+          conclusion: "铁和氧气在潮湿环境里慢慢变成氧化铁；温度升高，反应更快。"
+        });
+        console.log("[mock] chem recipe for:", (blockTitle || q).slice(0, 40));
+      } else if (/图示测试/.test(q + " " + blockTitle)) {
+        content = JSON.stringify({
+          needed: true,
+          kind: "diagram",
+          title: "图示测试：细胞的能量",
+          form: "图示",
+          viewBox: [100, 60],
+          shapes: [
+            { type: "rect", x: 6, y: 6, w: 88, h: 48, fill: "#20201e", stroke: "#d97757", label: "细胞" },
+            { type: "circle", cx: 32, cy: 30, r: 9, fill: "#7fa6b8", label: "线粒体" },
+            { type: "arrow", x1: 45, y1: 30, x2: 70, y2: 30, label: "供能" },
+            { type: "text", x: 82, y: 30, text: "ATP" }
+          ],
+          predict: { question: "哪个结构负责供能？", options: ["细胞核", "线粒体", "细胞膜"] },
+          conclusion: "线粒体把营养里的能量转成 ATP。"
+        });
+        console.log("[mock] diagram recipe for:", (blockTitle || q).slice(0, 40));
+      } else if (/算法测试/.test(q + " " + blockTitle)) {
+        content = JSON.stringify({
+          needed: true,
+          kind: "trace",
+          title: "算法测试：二分查找",
+          form: "算法追踪",
+          input: "a=[1,3,5,7,9,11,13,15]，target=11",
+          code: ["l = 0; r = 7", "while (l <= r) {", "  mid = (l + r) / 2", "  if (a[mid] < target) l = mid + 1;", "  else if (a[mid] > target) r = mid - 1;", "  else return mid", "}"],
+          steps: [
+            { line: 1, state: { l: 0, r: 7 }, note: "区间是整个数组" },
+            { line: 3, state: { l: 0, r: 7, mid: 3 }, note: "先看中间 7" },
+            { line: 4, state: { l: 4, r: 7 }, note: "7 比 11 小，砍掉左半" },
+            { line: 3, state: { l: 4, r: 7, mid: 5 }, note: "新中间是 11" },
+            { line: 6, state: { l: 4, r: 7, mid: 5 }, note: "找到了" }
+          ],
+          predict: { question: "最多几步能找到 11？", options: ["1 步", "2–3 步", "7 步"] },
+          conclusion: "每次把区间砍一半，8 个元素最多 3 步。"
+        });
+        console.log("[mock] trace recipe for:", (blockTitle || q).slice(0, 40));
+      } else if (/配方测试/.test(q + " " + blockTitle)) {
+        content = JSON.stringify({
+          needed: true,
+          kind: "slider-bars",
+          title: "配方测试：工资与机会成本",
+          form: "滑杆＋条形",
+          slider: { label: "去上班的月薪", min: 3000, max: 15000, step: 500, value: 8000, unit: "元" },
+          bars: [
+            { label: "账面利润", base: 10000, per: 0 },
+            { label: "机会成本", base: 0, per: 1 },
+            { label: "经济利润", base: 10000, per: -1 }
+          ],
+          predict: { question: "把月薪调高，经济利润会…", options: ["变高", "变低", "不变"] },
+          conclusion: "工资越高，机会成本越大，经济利润越小。"
+        });
+        console.log("[mock] recipe for:", (blockTitle || q).slice(0, 40));
+      } else if (/健康重试/.test(q + " " + blockTitle)) {
+        healthRetryHits += 1;
+        if (healthRetryHits === 1) {
+          content = JSON.stringify({ needed: true, title: "健康重试：坏实验", height: 300, form: "错误测试", tags: ["测试"] }) + '\n---HTML---\n' +
+            '<!doctype html><html><body><script>throw new Error("boom")</script><p>坏实验</p></body></html>' + '\n---END---';
+          console.log("[mock] health-retry first call: erroring experiment");
+        } else {
+          content = JSON.stringify({ needed: true, title: "健康重试：重做成功", height: 360, form: "滑块＋条形", tags: ["测试"] }) + '\n---HTML---\n' +
+            EXPERIMENT_HTML + '\n---END---';
+          console.log("[mock] health-retry regen call: good experiment");
+        }
+      } else if (/空白测试/.test(q + " " + blockTitle)) {
+        blankTestHits += 1;
+        if (blankTestHits === 1) {
+          content = JSON.stringify({ needed: true, title: "空白测试：没画出来的黄道盘", height: 300, form: "容差滑杆", tags: ["测试"], goal: "拖动滑杆看看", reading: "看画面里的黄道盘是否变化" }) + '\n---HTML---\n' +
+            '<!doctype html><html><head><style>body{margin:0;background:#141413;color:#faf9f5;font-family:sans-serif}canvas{width:100%;height:200px;display:block}</style></head><body><div style="height:100px"></div><canvas id="c"></canvas><input type="range" min="0" max="10" value="5"><script>/* 故意不画：画布保持全透明 */</script></body></html>' + '\n---END---';
+          console.log("[mock] blank-test first call: empty canvas");
+        } else {
+          content = JSON.stringify({ needed: true, title: "空白测试：重做成功", height: 360, form: "滑块＋条形", tags: ["测试"], goal: "拖动月薪滑杆", reading: "经济利润小于 0 说明不如去上班" }) + '\n---HTML---\n' +
+            EXPERIMENT_HTML + '\n---END---';
+          console.log("[mock] blank-test regen call: good experiment");
+        }
       } else {
         const isSolar = /太阳系|七星|行星|连线/.test(q + " " + blockTitle);
       const title = isSolar
@@ -332,11 +207,20 @@ const server = http.createServer((req, res) => {
       const formMap = { "没选的那条路值多少": "对照表", "账面盈利为什么不等于划算": "时间轴" };
       const form = isSolar ? "轨道动画 + 角度带" : (formMap[blockTitle] || "滑块＋条形");
       const tags = isSolar ? ["天文", "周期"] : ["经济", "成本"];
+      const goal = isSolar
+        ? "先把时间滑块拖到 600 年，再点「找七星连线」，看七颗行星会不会挤到一起。"
+        : "拖动「去上班的月薪」，看三条条形谁先翻负。";
+      const reading = isSolar
+        ? "对齐度越接近 1、夹角跨度越小，说明它们在天空里越挤成一条线；t 是发生时的年份。"
+        : "机会成本 = 你放弃的工资；经济利润 = 账面利润 − 机会成本，小于 0 就不如去上班。";
       let recentForms = [];
       try { recentForms = JSON.parse(user).recent_forms || []; } catch (e) {}
       let labTitles = [];
       try { labTitles = (JSON.parse(user).lab_examples || []).map((x) => x.title); } catch (e) {}
-      content = JSON.stringify({ needed: true, title: title, height: 360, form: form, tags: tags }) + '\n---HTML---\n' +
+      const predict = isSolar
+        ? { question: "把时间拖到 600 年，七星会…", options: ["连成一条线", "散得更开", "没什么变化"] }
+        : { question: "把月薪调高，经济利润会…", options: ["变高", "变低", "不变"] };
+      content = JSON.stringify({ needed: true, title: title, height: 360, form: form, tags: tags, goal: goal, reading: reading, predict: predict }) + '\n---HTML---\n' +
         (isSolar ? SOLAR_EXPERIMENT_HTML : EXPERIMENT_HTML) + '\n---END---';
       console.log("[mock] experiment for:", (blockTitle || q).slice(0, 40), "| form:", form, "| avoid:", recentForms.join("/"), "| lab:", labTitles.join("/"));
       }
@@ -525,6 +409,19 @@ const server = http.createServer((req, res) => {
           conclusion: { title: "测试结论", points: ["机会成本 = 放弃的次优收益。", "账面利润不等于经济利润。"] }
         });
       }
+    } else if (system.includes("诊断出题人")) {
+      let topic = "测试主题";
+      try { topic = JSON.parse(user).topic || topic; } catch (e) { /* 忽略坏 payload */ }
+      content = JSON.stringify({
+        topic: topic,
+        questions: [
+          { point: "边界条件", question: "二分答案里，判定函数必须满足什么？", options: ["对所有答案都返回真", "单调：真之后全真（或全假）", "与答案无关"], correct: 1, explain: "二分的命门是判定单调。" },
+          { point: "区间不变量", question: "二分过程中 l 和 r 的含义要保持什么？", options: ["l 一直可行、r 一直不可行", "两者都可变", "两者都不可行"], correct: 0, explain: "不变量保证收敛。" },
+          { point: "复杂度", question: "答案范围翻倍，二分要多判几次？", options: ["多一倍", "多一次", "不变"], correct: 1, explain: "对数级。" },
+          { point: "相邻概念", question: "什么情况不能直接上二分？", options: ["判定不单调", "数据很小", "答案唯一"], correct: 0, explain: "不单调就没有边界可言。" }
+        ]
+      });
+      console.log("[mock] diagnosis questions for:", String(topic).slice(0, 30));
     } else if (system.includes("复习出题人")) {
       let points = [];
       try {
@@ -549,7 +446,14 @@ const server = http.createServer((req, res) => {
         ]
       });
     } else if (system.includes("检查员")) {
-      content = JSON.stringify({ clarity: "ok", gaps: [], rewrite: "ok" });
+      content = JSON.stringify({
+        clarity: "主线是清楚的，但有两处一步跳过去了。",
+        gaps: [
+          "把「不变量」当定义背了下来，没有解释它为什么能保证收敛。",
+          "边界情况（n = 1 或没有可行解）没有交代。"
+        ],
+        rewrite: "把它想成在一条数轴上不断丢掉不可能的一半：每次丢掉之后，答案一定还在剩下的那一段里。"
+      });
     } else if (system.includes("判卷人")) {
       content = JSON.stringify({ results: [{ ok: true, feedback: "" }] });
     } else {
